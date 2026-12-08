@@ -226,12 +226,8 @@ function AppContent() {
       {!isShopLanding && <Footer />}
       {/* Popup de Bienvenida / mayoría de edad (también en /shop) */}
       <PopupSocio />
-      {!isShopLanding && (
-        <>
-          <ScrollToTop />
-          <WhatsAppButton />
-        </>
-      )}
+      {!isShopLanding && <ScrollToTop />}
+      <WhatsAppButton />
     </div>
   );
 }
