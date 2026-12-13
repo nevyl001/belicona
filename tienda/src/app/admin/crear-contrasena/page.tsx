@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
+import { PasswordField } from "../PasswordField";
 
 function CreatePassword() {
   const params = useSearchParams();
@@ -66,14 +67,8 @@ function CreatePassword() {
         ) : null}
         {status === "listo" ? (
           <form className="card" onSubmit={(event) => void save(event)} style={{ maxWidth: 460 }}>
-            <label className="field">
-              <span>Contraseña</span>
-              <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
-            </label>
-            <label className="field">
-              <span>Confirmar contraseña</span>
-              <input type="password" value={confirm} onChange={(event) => setConfirm(event.target.value)} />
-            </label>
+            <PasswordField label="Contraseña" value={password} onChange={setPassword} autoComplete="new-password" />
+            <PasswordField label="Confirmar contraseña" value={confirm} onChange={setConfirm} autoComplete="new-password" />
             <button className="btn" type="submit">Guardar y entrar</button>
             {error ? <p className="error">{error}</p> : null}
           </form>

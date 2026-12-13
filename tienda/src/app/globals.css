@@ -59,7 +59,27 @@ img { max-width: 100%; display: block; }
 .btn.secondary { background: transparent; border-color: var(--line); color: var(--white); }
 .btn.ghost { background: transparent; color: var(--metal); border-color: transparent; }
 .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
-.field span { font-size: 13px; color: var(--metal); }
+.field span, .field label { font-size: 13px; color: var(--metal); }
+.password-field { position: relative; display: flex; align-items: center; }
+.password-field input { width: 100%; padding-right: 148px; }
+.password-toggle {
+  position: absolute;
+  right: 6px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--white);
+  cursor: pointer;
+  font-size: 13px;
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  .password-field { flex-direction: column; align-items: stretch; gap: 6px; }
+  .password-field input { padding-right: 12px; }
+  .password-toggle { position: static; align-self: flex-end; }
+}
 input, select, textarea {
   min-height: 44px; border-radius: 10px; border: 1px solid var(--line);
   background: #111; color: var(--white); padding: 10px 12px;

@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { PasswordField } from "./PasswordField";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -61,10 +62,13 @@ export default function AdminLoginPage() {
             <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
           </label>
           {mode === "login" ? (
-            <label className="field">
-              <span>Contraseña</span>
-              <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
-            </label>
+            <PasswordField
+              label="Contraseña"
+              value={password}
+              onChange={setPassword}
+              required
+              autoComplete="current-password"
+            />
           ) : null}
           <button className="btn" type="submit">
             {mode === "login" ? "Iniciar sesión" : mode === "activate" ? "Activar mi acceso" : "Olvidé mi contraseña"}
