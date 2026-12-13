@@ -159,7 +159,24 @@ export default function CartPage() {
             className="btn secondary"
             type="button"
             onClick={() => {
-              void navigator.clipboard.writeText(done.folio).then(() => setCopied(true)).catch(() => setCopied(false));
+              const folio = done.folio;
+              const fallback = () => {
+                const area = document.createElement("textarea");
+                area.value = folio;
+                area.setAttribute("readonly", "");
+                area.style.position = "fixed";
+                area.style.left = "-9999px";
+                document.body.appendChild(area);
+                area.select();
+                const ok = document.execCommand("copy");
+                area.remove();
+                setCopied(ok);
+              };
+              if (navigator.clipboard?.writeText) {
+                void navigator.clipboard.writeText(folio).then(() => setCopied(true)).catch(fallback);
+              } else {
+                fallback();
+              }
             }}
           >
             Copiar número de orden
