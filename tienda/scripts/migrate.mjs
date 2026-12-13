@@ -12,7 +12,11 @@ if (!url) {
 }
 
 const dir = path.join(process.cwd(), "supabase", "migrations");
-const client = new pg.Client({ connectionString: url });
+const local = /localhost|127\.0\.0\.1/.test(url);
+const client = new pg.Client({
+  connectionString: url,
+  ssl: local || process.env.DATABASE_SSL === "disable" ? undefined : { rejectUnauthorized: false },
+});
 await client.connect();
 await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
   id text PRIMARY KEY,
