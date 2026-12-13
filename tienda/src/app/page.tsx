@@ -202,7 +202,7 @@ export default function CatalogPage() {
           <p className="eyebrow">Belicona · Tienda Oficial</p>
           <span className="catalog-origin">
             <span className="catalog-origin-dot" aria-hidden="true" />
-            Envío desde Aldana, Azcapotzalco · Cobertura por código postal
+            Cobertura por código postal
           </span>
         </div>
 

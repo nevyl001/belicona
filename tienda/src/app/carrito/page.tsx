@@ -477,7 +477,7 @@ export default function CarritoPage() {
 
             <div className="status-banner">
               <div>
-                <strong>Siguiente paso:</strong> En cuanto generemos tu enlace de Clip, aparecerá en tu pantalla de seguimiento y te avisaremos por correo. Despacho desde Aldana, Azcapotzalco en horario hábil tras confirmar pago.
+                <strong>Siguiente paso:</strong> En cuanto generemos tu enlace de Clip, aparecerá en tu pantalla de seguimiento y te avisaremos por correo. Despacho en horario hábil tras confirmar tu pago.
               </div>
             </div>
 
@@ -822,7 +822,7 @@ export default function CarritoPage() {
                           disabled={coverage.kind !== "available"}
                           value={address.municipio}
                           onChange={(e) => setAddress({ ...address, municipio: e.target.value })}
-                          placeholder="Azcapotzalco"
+                          placeholder="Alcaldía o municipio"
                         />
                       </label>
 

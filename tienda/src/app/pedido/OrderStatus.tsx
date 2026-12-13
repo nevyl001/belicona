@@ -214,9 +214,9 @@ export function OrderStatus({
           </div>
           <p className="field-hint" style={{ margin: 0 }}>
             {order.fulfillmentStatus === "enviado"
-              ? "Tu paquete ya salió de Aldana, Azcapotzalco."
+              ? "Tu paquete ya fue enviado."
               : order.fulfillmentStatus === "por_preparar"
-                ? "Pago confirmado. Preparando despacho desde Aldana, Azcapotzalco en horario hábil."
+                ? "Pago confirmado. Preparando despacho en horario hábil."
                 : order.fulfillmentStatus === "cancelado"
                   ? "No se realizará envío."
                   : "El despacho inicia una vez confirmado tu pago."}
