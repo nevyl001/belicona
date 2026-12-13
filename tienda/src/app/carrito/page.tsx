@@ -41,6 +41,7 @@ export default function CartPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ folio: string; accessToken: string | null } | null>(null);
+  const [copied, setCopied] = useState(false);
   const requestSeq = useRef(0);
   const [address, setAddress] = useState({
     name: "",
@@ -145,17 +146,33 @@ export default function CartPage() {
       <main className="wrap">
         <header className="top">
           <img src="/brand/logo-belicona.webp" alt="Belicona" />
+          <nav>
+            <Link href="/">Catálogo</Link>
+            <Link href="/seguir">Seguir mi pedido</Link>
+          </nav>
         </header>
-        <section className="hero">
+        <section className="hero stack">
           <h1>Pedido {done.folio}</h1>
           <p>Recibimos tu pedido. Te avisaremos por correo cuando puedas pagarlo.</p>
+          <p>Guarda este número. Con él y tu correo podrás consultar tu pedido.</p>
+          <button
+            className="btn secondary"
+            type="button"
+            onClick={() => {
+              void navigator.clipboard.writeText(done.folio).then(() => setCopied(true)).catch(() => setCopied(false));
+            }}
+          >
+            Copiar número de orden
+          </button>
+          {copied ? <p className="notice ok">Número de orden copiado.</p> : null}
           {done.accessToken ? (
             <p>
               <Link className="btn" href={`/pedido/${done.accessToken}`}>Ver mi pedido</Link>
             </p>
-          ) : (
-            <p className="muted">Usa el enlace seguro que enviamos a tu correo para seguir el pedido.</p>
-          )}
+          ) : null}
+          <p>
+            <Link href="/seguir">Seguir mi pedido</Link>
+          </p>
         </section>
       </main>
     );
@@ -165,7 +182,10 @@ export default function CartPage() {
     <main className="wrap">
       <header className="top">
         <img src="/brand/logo-belicona.webp" alt="Belicona" />
-        <nav><Link href="/">Catálogo</Link></nav>
+        <nav>
+          <Link href="/">Catálogo</Link>
+          <Link href="/seguir">Seguir mi pedido</Link>
+        </nav>
       </header>
       <section className="hero">
         <h1>Carrito</h1>

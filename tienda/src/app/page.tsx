@@ -75,6 +75,7 @@ export default function CatalogPage() {
         <img src="/brand/logo-belicona.webp" alt="Belicona" />
         <nav>
           <Link href="/carrito">Carrito</Link>
+          <Link href="/seguir">Seguir mi pedido</Link>
           <a href={process.env.NEXT_PUBLIC_DIRECTORY_URL || "https://www.belicona.mx/shop"}>Puntos de venta</a>
         </nav>
       </header>

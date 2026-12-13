@@ -21,7 +21,11 @@ img { max-width: 100%; display: block; }
   padding: 16px 0; border-bottom: 1px solid var(--line);
 }
 .top img { height: 42px; width: auto; }
-.top nav { display: flex; gap: 14px; align-items: center; font-size: 14px; }
+.top nav { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; justify-content: flex-end; font-size: 14px; }
+@media (max-width: 640px) {
+  .top { align-items: flex-start; }
+  .top nav { max-width: 62%; }
+}
 .muted { color: var(--metal); }
 .hero { padding: 28px 0 8px; }
 .hero h1 { font-size: clamp(28px, 6vw, 48px); letter-spacing: 0.02em; margin: 0 0 8px; }

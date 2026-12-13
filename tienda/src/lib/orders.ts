@@ -401,7 +401,10 @@ export async function createOrder(input: {
 }
 
 export async function orderByToken(token: string) {
-  const row = await query("SELECT * FROM orders WHERE access_token_hash = $1", [hashToken(token)]);
+  const row = await query<import("./orderView").OrderRow>(
+    "SELECT * FROM orders WHERE access_token_hash = $1",
+    [hashToken(token)]
+  );
   return row.rows[0] || null;
 }
 
