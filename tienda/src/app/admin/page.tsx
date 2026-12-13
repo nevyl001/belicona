@@ -75,6 +75,12 @@ export default function AdminLoginPage() {
             <button className="btn ghost" type="button" onClick={() => setMode("login")}>Iniciar sesión</button>
           </div>
           {message ? <p className="notice">{message}</p> : null}
+          {message && mode !== "login" ? (
+            <p className="muted">
+              Si el correo está autorizado, el mensaje queda en el buzón de esta preview:{" "}
+              <Link href="/preview/correo">/preview/correo</Link>
+            </p>
+          ) : null}
         </form>
       </section>
     </main>

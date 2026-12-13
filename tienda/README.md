@@ -1,6 +1,7 @@
 # Tienda Oficial Belicona
 
 La preview remota usa PostgreSQL persistente, archivos en la misma base y el buzón `/preview/correo`.
+Para que la activación y el seguimiento lleguen a Gmail, configura `RESEND_API_KEY` y un remitente verificado en `RESEND_FROM`.
 
 Aplicación independiente en `tienda/`. El `/shop` del sitio principal no cambia.
 

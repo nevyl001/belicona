@@ -12,6 +12,33 @@ function transport() {
   });
 }
 
+function sender(): string {
+  return process.env.RESEND_FROM || process.env.MAIL_FROM || "Belicona Tienda <tienda@localhost>";
+}
+
+async function sendWithResend(to: string, subject: string, text: string): Promise<boolean> {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  if (!apiKey) return false;
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: sender(),
+      to: [to],
+      subject,
+      text,
+    }),
+  });
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(`Resend no pudo enviar el correo (${response.status}): ${detail.slice(0, 240)}`);
+  }
+  return true;
+}
+
 export async function sendMail(to: string, subject: string, text: string): Promise<void> {
   if (process.env.PREVIEW_MAILBOX === "1" || process.env.VERCEL) {
     await query(
@@ -19,9 +46,10 @@ export async function sendMail(to: string, subject: string, text: string): Promi
       [to, subject, text]
     );
   }
+  if (await sendWithResend(to, subject, text)) return;
   if (process.env.SMTP_HOST && process.env.SMTP_HOST !== "127.0.0.1") {
     await transport().sendMail({
-      from: process.env.MAIL_FROM || "Belicona Tienda <tienda@localhost>",
+      from: sender(),
       to,
       subject,
       text,
@@ -30,7 +58,7 @@ export async function sendMail(to: string, subject: string, text: string): Promi
   }
   if (process.env.PREVIEW_MAILBOX === "1" || process.env.VERCEL) return;
   await transport().sendMail({
-    from: process.env.MAIL_FROM || "Belicona Tienda <tienda@localhost>",
+    from: sender(),
     to,
     subject,
     text,
