@@ -7,6 +7,7 @@ import { AdminNav } from "../AdminNav";
 export default function SettingsPage() {
   const router = useRouter();
   const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
   const [value, setValue] = useState("");
 
   useEffect(() => {
@@ -22,27 +23,50 @@ export default function SettingsPage() {
 
   async function save(event: FormEvent) {
     event.preventDefault();
+    setMessage("");
+    setError("");
     const response = await fetch("/api/admin/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ paymentConfirmedMessage: value }),
     });
-    setMessage(response.ok ? "Mensaje guardado." : "No se pudo guardar.");
+    if (response.ok) {
+      setMessage("Mensaje guardado correctamente.");
+    } else {
+      setError("No se pudo guardar el mensaje.");
+    }
   }
 
   return (
-    <main className="wrap">
-      <header className="top"><img src="/brand/logo-belicona.webp" alt="Belicona" /></header>
+    <main className="store-shell">
       <AdminNav />
-      <h1>Ajustes</h1>
-      <form className="card" onSubmit={(event) => void save(event)}>
-        <label className="field">
-          <span>Mensaje al confirmar el pago. Usa {"{folio}"} para el folio.</span>
-          <textarea value={value} onChange={(event) => setValue(event.target.value)} />
-        </label>
-        <button className="btn" type="submit">Guardar</button>
-        {message ? <p>{message}</p> : null}
-      </form>
+
+      <div className="stage-enter" style={{ display: "grid", gap: 18, maxWidth: 680 }}>
+        <div>
+          <p className="eyebrow">Configuración</p>
+          <h1 style={{ margin: "6px 0 0", fontSize: "clamp(1.8rem, 3.8vw, 2.4rem)" }}>
+            Ajustes de la tienda
+          </h1>
+        </div>
+
+        <form className="card" onSubmit={(event) => void save(event)} style={{ display: "grid", gap: 14 }}>
+          <label className="field">
+            <span className="field-label">
+              Mensaje mostrado al confirmar pago (usa <code>{"{folio}"}</code> para insertar el número de orden)
+            </span>
+            <textarea
+              className="textarea"
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+            />
+          </label>
+          {message && <div className="status-banner ok" role="status">{message}</div>}
+          {error && <div className="status-banner err" role="alert">{error}</div>}
+          <div>
+            <button className="btn btn-primary" type="submit">Guardar cambios</button>
+          </div>
+        </form>
+      </div>
     </main>
   );
 }

@@ -25,7 +25,7 @@ if (!articleId) {
   const created = await client.query(
     `INSERT INTO articles (name, description, photo_path, unit_kind, unit_label, status)
      VALUES ($1, $2, $3, 'lata', 'lata', 'published') RETURNING id`,
-    ["Maracuyá Preview", "Lata de maracuyá para la preview de la tienda oficial.", "/productos/sabores.webp"]
+    ["Maracuyá Preview", "Lata de maracuyá para la preview de la tienda oficial.", "/productos/m1.webp"]
   );
   articleId = created.rows[0].id;
 }

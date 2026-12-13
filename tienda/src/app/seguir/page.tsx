@@ -1,75 +1,141 @@
 "use client";
 
-import { FormEvent, useState } from "react";
-import Link from "next/link";
-import { OrderStatus, type PublicOrder } from "../pedido/OrderStatus";
+import { FormEvent, Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { StoreFooter } from "@/components/StoreFooter";
+import { StoreHeader } from "@/components/StoreHeader";
+import { OrderStatus, PublicOrderData } from "@/app/pedido/OrderStatus";
 
-export default function TrackOrderPage() {
+function SeguirContent() {
+  const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [folio, setFolio] = useState("");
-  const [order, setOrder] = useState<PublicOrder | null>(null);
+  const [order, setOrder] = useState<PublicOrderData | null>(null);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  async function lookup(event?: FormEvent) {
-    event?.preventDefault();
-    setBusy(true);
+  async function lookupOrder(targetEmail: string, targetFolio: string) {
     setError("");
-    const response = await fetch("/api/orders/lookup", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, folio }),
-    });
-    const data = await response.json().catch(() => ({}));
-    setBusy(false);
-    if (!response.ok) {
-      setOrder(null);
-      setError(data.error || "No encontramos un pedido con esos datos. Revisa tu correo y número de orden.");
-      return;
+    setLoading(true);
+    try {
+      const res = await fetch("/api/orders/lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: targetEmail.trim(),
+          folio: targetFolio.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setOrder(null);
+        setError(data.error || "No encontramos un pedido con esos datos.");
+      } else {
+        setOrder(data);
+      }
+    } catch {
+      setError("No pudimos consultar tu pedido en este momento.");
+    } finally {
+      setLoading(false);
     }
-    setOrder(data);
   }
 
-  async function upload(file: File) {
-    const form = new FormData();
-    form.set("email", email);
-    form.set("folio", folio);
-    form.set("file", file);
-    const response = await fetch("/api/orders/lookup/proof", { method: "POST", body: form });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      setError(data.error || "No se pudo subir el comprobante.");
-      return;
+  useEffect(() => {
+    const qFolio = searchParams?.get("folio") || "";
+    const qEmail = searchParams?.get("email") || "";
+    if (qFolio) setFolio(qFolio);
+    if (qEmail) setEmail(qEmail);
+    if (qFolio && qEmail) {
+      lookupOrder(qEmail, qFolio);
     }
-    await lookup();
+  }, [searchParams]);
+
+  function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    lookupOrder(email, folio);
   }
 
   return (
-    <main className="wrap">
-      <header className="top">
-        <img src="/brand/logo-belicona.webp" alt="Belicona" />
-        <nav>
-          <Link href="/">Catálogo</Link>
-          <Link href="/carrito">Carrito</Link>
-          <Link href="/seguir">Seguir mi pedido</Link>
-        </nav>
-      </header>
-      <section className="hero">
-        <h1>Seguir mi pedido</h1>
-        <form className="card" onSubmit={(event) => void lookup(event)} style={{ maxWidth: 460 }}>
+    <main className="store-shell">
+      <div className="track-wrap stage-enter">
+        <div className="track-header">
+          <p className="eyebrow">Consulta como invitado</p>
+          <h1 style={{ margin: 0, fontSize: "clamp(1.9rem, 4.2vw, 2.7rem)" }}>
+            Seguir mi pedido
+          </h1>
+          <p className="muted" style={{ margin: 0 }}>
+            Ingresa el correo con el que compraste y tu número de orden para pagar con Clip, adjuntar comprobante o revisar tu envío.
+          </p>
+        </div>
+
+        <form className="card track-form-card" onSubmit={onSubmit} style={{ display: "grid", gap: 14 }}>
           <label className="field">
-            <span>Correo con el que compraste</span>
-            <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+            <span className="field-label">Correo con el que compraste</span>
+            <input
+              className="input"
+              type="email"
+              required
+              autoComplete="email"
+              placeholder="tu@correo.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
           </label>
+
           <label className="field">
-            <span>Número de orden</span>
-            <input value={folio} onChange={(event) => setFolio(event.target.value)} required autoCapitalize="characters" />
+            <span className="field-label">Número de orden (folio)</span>
+            <input
+              className="input"
+              type="text"
+              required
+              placeholder="Ej. BEL-261213-XXXX"
+              value={folio}
+              onChange={(e) => setFolio(e.target.value.toUpperCase())}
+            />
           </label>
-          <button className="btn" type="submit" disabled={busy}>Consultar pedido</button>
-          {error && !order ? <p className="error">{error}</p> : null}
+
+          {error && (
+            <div className="status-banner err" role="alert">
+              {error}
+            </div>
+          )}
+
+          <button type="submit" className="btn btn-primary btn-block" disabled={loading}>
+            {loading ? "Consultando pedido…" : "Consultar pedido"}
+          </button>
         </form>
-      </section>
-      {order ? <OrderStatus order={order} onUpload={upload} error={error} /> : null}
+
+        {order && (
+          <OrderStatus
+            order={order}
+            uploadUrl="/api/orders/lookup/proof"
+            extraFormData={{ email: email.trim(), folio: folio.trim() }}
+            onReload={() => lookupOrder(email, folio)}
+          />
+        )}
+      </div>
     </main>
+  );
+}
+
+export default function SeguirPage() {
+  return (
+    <>
+      <StoreHeader />
+      <Suspense
+        fallback={
+          <main className="store-shell">
+            <div className="track-wrap">
+              <div className="card">
+                <p className="muted" style={{ margin: 0 }}>Cargando consulta de pedido…</p>
+              </div>
+            </div>
+          </main>
+        }
+      >
+        <SeguirContent />
+      </Suspense>
+      <StoreFooter />
+    </>
   );
 }

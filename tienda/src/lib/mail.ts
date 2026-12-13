@@ -1,6 +1,13 @@
 import nodemailer from "nodemailer";
 import { query } from "./db";
 
+export function isPreviewMailboxConfigured(): boolean {
+  return (
+    (process.env.PREVIEW_MAILBOX === "1" || Boolean(process.env.VERCEL)) &&
+    Boolean(process.env.PREVIEW_MAILBOX_TOKEN?.trim())
+  );
+}
+
 function transport() {
   return nodemailer.createTransport({
     host: process.env.SMTP_HOST || "127.0.0.1",

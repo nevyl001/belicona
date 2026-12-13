@@ -20,10 +20,13 @@ export function PasswordField({
 
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      <label className="field-label" htmlFor={id}>
+        {label}
+      </label>
       <div className="password-field">
         <input
           id={id}
+          className="input"
           type={visible ? "text" : "password"}
           value={value}
           onChange={(event) => onChange(event.target.value)}
@@ -37,7 +40,7 @@ export function PasswordField({
           aria-pressed={visible}
           aria-controls={id}
         >
-          {visible ? "Ocultar contraseña" : "Mostrar contraseña"}
+          {visible ? "Ocultar" : "Mostrar"}
         </button>
       </div>
     </div>
