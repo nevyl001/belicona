@@ -30,7 +30,7 @@ interface PresentationCatalog {
 }
 
 interface CoverageState {
-  kind: "idle" | "checking" | "available" | "unavailable" | "invalid" | "error";
+  kind: "idle" | "checking" | "available" | "pending_fee" | "unavailable" | "invalid" | "error";
   message: string;
   cp?: string;
   zone?: string;
@@ -104,6 +104,7 @@ export default function CarritoPage() {
     const res = await fetch("/api/checkout/quote", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      cache: "no-store",
       body: JSON.stringify({ cp: cleanCp, lines: currentCart }),
     });
     if (!res.ok) {
@@ -138,6 +139,7 @@ export default function CarritoPage() {
       const res = await fetch("/api/coverage", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        cache: "no-store",
         body: JSON.stringify({ cp: clean }),
       });
       const data = await res.json();
@@ -168,6 +170,16 @@ export default function CarritoPage() {
           entidad: data.entidad || prev.entidad,
         }));
         await refreshQuote(cartSnapshot, clean);
+      } else if (data.kind === "pending_fee") {
+        setCoverage({
+          kind: "pending_fee",
+          message: data.message || "Estamos por confirmar el costo de envío para tu zona",
+          cp: clean,
+          zone: data.zone,
+          entidad: data.entidad,
+          municipio: data.municipio,
+        });
+        setQuote(null);
       } else if (data.kind === "invalid") {
         setCoverage({
           kind: "invalid",
@@ -278,6 +290,7 @@ export default function CarritoPage() {
       : coverage.kind === "available" && typeof coverage.feeCents === "number"
         ? coverage.feeCents
         : null;
+  const totalConfirmed = coverage.kind === "available" && (quote !== null || shippingCents !== null);
   const totalCents =
     quote
       ? quote.totalCents
@@ -309,7 +322,12 @@ export default function CarritoPage() {
       return;
     }
 
-    if (coverage.kind !== "available" || !coverage.cp) {
+    if (coverage.kind === "pending_fee") {
+      setSubmitError("Estamos por confirmar el costo de envío para tu zona");
+      return;
+    }
+
+    if (coverage.kind !== "available" || !coverage.cp || !totalConfirmed) {
       setSubmitError("Valida tu código postal antes de confirmar tu pedido.");
       return;
     }
@@ -682,9 +700,15 @@ export default function CarritoPage() {
                         <strong>{coverage.message}</strong>
                         <div style={{ marginTop: 4, fontSize: "0.86rem" }}>
                           CP {coverage.cp} · {coverage.zone || `${coverage.municipio}, ${coverage.entidad}`} · Tarifa de envío:{" "}
-                          <strong className="tnum">{formatMxn(coverage.feeCents || 0)}</strong>
+                          <strong className="tnum">{typeof coverage.feeCents === "number" ? formatMxn(coverage.feeCents) : "Por confirmar"}</strong>
                         </div>
                       </div>
+                    </div>
+                  )}
+
+                  {coverage.kind === "pending_fee" && (
+                    <div className="status-banner warn" role="status">
+                      {coverage.message}
                     </div>
                   )}
 
@@ -712,7 +736,9 @@ export default function CarritoPage() {
                     <p className="field-hint" style={{ marginTop: 4 }}>
                       {coverage.kind === "available"
                         ? `Entrega en CP ${coverage.cp}. Tu carrito se conserva si corriges cualquier campo.`
-                        : "Valida primero tu código postal en el paso anterior para habilitar la entrega."}
+                        : coverage.kind === "pending_fee"
+                          ? "Tus productos se conservan. El pago queda bloqueado hasta confirmar el costo de envío."
+                          : "Valida primero tu código postal en el paso anterior para habilitar la entrega."}
                     </p>
                   </div>
 
@@ -859,13 +885,15 @@ export default function CarritoPage() {
                     <button
                       type="submit"
                       className="btn btn-primary btn-block"
-                      disabled={coverage.kind !== "available" || submitting}
-                    >
-                      {submitting
-                        ? "Reservando inventario y generando folio…"
-                        : coverage.kind === "available"
-                          ? `Confirmar pedido · ${formatMxn(totalCents)}`
-                          : "Valida tu código postal para confirmar"}
+                  disabled={coverage.kind !== "available" || !totalConfirmed || submitting}
+                >
+                  {submitting
+                    ? "Reservando inventario y generando folio…"
+                    : coverage.kind === "pending_fee"
+                      ? "Pago bloqueado hasta confirmar el envío"
+                      : coverage.kind === "available" && totalConfirmed
+                        ? `Confirmar pedido · ${formatMxn(totalCents)}`
+                        : "Valida tu código postal para confirmar"}
                     </button>
                   </form>
                 </div>
@@ -885,26 +913,32 @@ export default function CarritoPage() {
                 <div className="summary-row">
                   <span>Envío {coverage.cp ? `(CP ${coverage.cp})` : ""}</span>
                   <span className="tnum">
-                    {shippingCents !== null ? formatMxn(shippingCents) : "Por confirmar con CP"}
+                    {coverage.kind === "pending_fee"
+                      ? "Por confirmar"
+                      : shippingCents !== null
+                        ? formatMxn(shippingCents)
+                        : "Por confirmar con CP"}
                   </span>
                 </div>
 
                 <div className="summary-total">
                   <span>Total</span>
-                  <span className="tnum">{formatMxn(totalCents)}</span>
+                  <span className="tnum">{totalConfirmed ? formatMxn(totalCents) : "Por confirmar"}</span>
                 </div>
 
                 <button
                   type="submit"
                   form="checkout-form"
                   className="btn btn-primary btn-block"
-                  disabled={coverage.kind !== "available" || submitting}
+                  disabled={coverage.kind !== "available" || !totalConfirmed || submitting}
                 >
                   {submitting
                     ? "Confirmando…"
-                    : coverage.kind === "available"
-                      ? `Confirmar pedido · ${formatMxn(totalCents)}`
-                      : "Confirma tras validar CP"}
+                    : coverage.kind === "pending_fee"
+                      ? "Pago bloqueado hasta confirmar el envío"
+                      : coverage.kind === "available" && totalConfirmed
+                        ? `Confirmar pedido · ${formatMxn(totalCents)}`
+                        : "Confirma tras validar CP"}
                 </button>
 
                 <p className="field-hint" style={{ margin: 0 }}>

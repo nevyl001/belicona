@@ -189,7 +189,7 @@ test("recorrido de la tienda oficial", async (t) => {
       { cp: "53001", entidad: "Estado de México", municipio: "Naucalpan", feeCents: 7000, status: "pausado" },
       { cp: "50000", entidad: "Estado de México", municipio: "Toluca", feeCents: 9000, status: "activo" },
       { cp: "02010", entidad: "Ciudad de México", municipio: "Azcapotzalco", feeCents: 0, status: "activo" },
-      { cp: "02020", entidad: "Ciudad de México", municipio: "Azcapotzalco", feeCents: null, status: "activo" },
+      { cp: "02020", entidad: "Ciudad de México", municipio: "Azcapotzalco", feeCents: null, status: "pendiente" },
     ];
     for (const zone of zones) {
       const saved = await api("/api/admin/coverage", { method: "POST", body: JSON.stringify(zone) }, cookie());
@@ -212,6 +212,11 @@ test("recorrido de la tienda oficial", async (t) => {
     assert.equal(free.data.feeCents, 0);
     const pending = await api("/api/coverage", { method: "POST", body: JSON.stringify({ cp: "02020" }) });
     assert.equal(pending.data.kind, "unavailable");
+    const activeWithoutFee = await api("/api/admin/coverage", {
+      method: "POST",
+      body: JSON.stringify({ cp: "02020", entidad: "CDMX", municipio: "Azcapotzalco", feeCents: null, fee: "", status: "activo" }),
+    }, cookie());
+    assert.equal(activeWithoutFee.response.status, 400);
     const invalid = await api("/api/coverage", { method: "POST", body: JSON.stringify({ cp: "20" }) });
     assert.equal(invalid.data.kind, "invalid");
   });

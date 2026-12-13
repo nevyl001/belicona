@@ -2,6 +2,7 @@ import type { PoolClient } from "pg";
 import { query, withTx } from "./db";
 import { hashToken, newToken, sha256 } from "./crypto";
 import { lookupCoverage } from "./coverage";
+import { decideCoverage, sameEntidad } from "./coverageRules";
 import { queueOrderEmail, storeUrl } from "./mail";
 
 export type CartLine = { presentationId: string; quantity: number };
@@ -52,6 +53,7 @@ export async function quoteCart(lines: CartLine[], cp: string) {
   if (!Array.isArray(lines) || lines.length === 0) throw new StoreError("El carrito está vacío.");
   const coverage = await lookupCoverage(cp);
   if (coverage.kind !== "available") throw new StoreError(coverage.message, coverage.kind === "error" ? 503 : 400);
+  if (typeof coverage.feeCents !== "number") throw new StoreError("Estamos por confirmar el costo de envío para tu zona", 409);
 
   let subtotal = 0;
   const priced = [];
@@ -152,8 +154,14 @@ export async function createOrder(input: {
   }
 
   const coverage = await lookupCoverage(address.cp);
+  if (coverage.kind === "pending_fee") {
+    throw new StoreError(coverage.message, 409, { code: "coverage_changed" });
+  }
   if (coverage.kind !== "available") {
     throw new StoreError("La zona de envío ya no está disponible.", 409, { code: "coverage_changed" });
+  }
+  if (address.entidad?.trim() && !sameEntidad(address.entidad, coverage.entidad)) {
+    throw new StoreError("La entidad no coincide con la zona de este código postal.");
   }
 
   const accessToken = newToken();
@@ -282,14 +290,24 @@ export async function createOrder(input: {
         }
         subtotal += Number(line.lineTotalCents);
       }
-      const zone = await client.query<{ fee_cents: number | null; status: string }>(
-        "SELECT fee_cents, status FROM coverage_zones WHERE cp = $1 FOR SHARE",
+      const zone = await client.query<{
+        cp: string;
+        entidad: string;
+        municipio: string;
+        fee_cents: number | null;
+        status: string;
+      }>(
+        "SELECT cp, entidad, municipio, fee_cents, status FROM coverage_zones WHERE cp = $1 FOR SHARE",
         [address.cp]
       );
-      if (zone.rows[0]?.status !== "activo" || zone.rows[0].fee_cents === null) {
+      const decision = decideCoverage(zone.rows[0]);
+      if (decision.kind === "pending_fee") {
+        throw new StoreError(decision.message, 409, { code: "coverage_changed" });
+      }
+      if (decision.kind !== "available") {
         throw new StoreError("La zona de envío ya no está disponible.", 409, { code: "coverage_changed" });
       }
-      const shipping = zone.rows[0].fee_cents;
+      const shipping = decision.feeCents;
       const total = subtotal + shipping;
       if (total !== input.acceptedTotalCents || shipping !== input.acceptedShippingCents) {
         throw new StoreError("El total cambió. Revisa el nuevo importe antes de continuar.", 409, {

@@ -14,15 +14,25 @@ type Zone = {
   updated_by: string | null;
 };
 
+const emptyForm = {
+  cp: "",
+  entidad: "",
+  municipio: "",
+  status: "pendiente",
+  feeMode: "",
+  fee: "",
+};
+
 export default function CoveragePage() {
   const router = useRouter();
   const [zones, setZones] = useState<Zone[]>([]);
   const [q, setQ] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [form, setForm] = useState(emptyForm);
 
   async function load(search = q) {
-    const response = await fetch(`/api/admin/coverage?q=${encodeURIComponent(search)}`);
+    const response = await fetch(`/api/admin/coverage?q=${encodeURIComponent(search)}`, { cache: "no-store" });
     if (response.status === 401) {
       router.replace("/admin");
       return;
@@ -36,27 +46,82 @@ export default function CoveragePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  function editZone(zone: Zone) {
+    setMessage("");
+    setError("");
+    setForm({
+      cp: String(zone.cp),
+      entidad: zone.entidad,
+      municipio: zone.municipio,
+      status: zone.status === "activo" && zone.fee_cents === null ? "activo" : zone.status,
+      feeMode: zone.fee_cents === null ? "" : zone.fee_cents === 0 ? "gratis" : "cobrar",
+      fee: zone.fee_cents && zone.fee_cents > 0 ? (zone.fee_cents / 100).toFixed(2) : "",
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function validateForm(): string | null {
+    if (!/^[0-9]{5}$/.test(form.cp.trim())) return "El código postal debe tener 5 dígitos.";
+    if (!form.entidad.trim() || !form.municipio.trim()) return "Captura entidad y alcaldía o municipio.";
+    if (form.status === "activo") {
+      if (form.feeMode !== "cobrar" && form.feeMode !== "gratis") {
+        return "Para activar la zona elige Cobrar envío o Envío gratis.";
+      }
+      if (form.feeMode === "cobrar") {
+        if (form.fee.trim() === "") return "Indica el importe de envío. Un campo vacío no se guarda como cero.";
+        const amount = Number(form.fee);
+        if (!Number.isFinite(amount) || amount <= 0) {
+          return "El importe de envío debe ser mayor a cero. Para envío gratis elige Envío gratis.";
+        }
+      }
+    }
+    if (form.status !== "activo" && form.feeMode === "cobrar" && form.fee.trim() === "") {
+      return "Indica el importe de envío. Un campo vacío no se guarda como cero.";
+    }
+    return null;
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage("");
     setError("");
-    const form = new FormData(event.currentTarget);
-    const fee = String(form.get("fee") || "");
+    const invalid = validateForm();
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
+
+    const feeMode = form.status === "activo" || form.feeMode ? form.feeMode : "";
+    const fee =
+      feeMode === "gratis"
+        ? "0"
+        : feeMode === "cobrar"
+          ? form.fee.trim()
+          : form.fee.trim();
+
     const response = await fetch("/api/admin/coverage", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      cache: "no-store",
       body: JSON.stringify({
-        cp: String(form.get("cp") || ""),
-        entidad: String(form.get("entidad") || ""),
-        municipio: String(form.get("municipio") || ""),
-        fee,
-        feeCents: fee.trim() === "" ? null : Math.round(Number(fee) * 100),
-        status: String(form.get("status") || "pendiente"),
+        cp: form.cp.trim(),
+        entidad: form.entidad.trim(),
+        municipio: form.municipio.trim(),
+        feeMode: feeMode || undefined,
+        fee: feeMode === "gratis" ? "0" : fee,
+        feeCents:
+          feeMode === "gratis"
+            ? 0
+            : fee.trim() === ""
+              ? null
+              : Math.round(Number(fee) * 100),
+        status: form.status,
       }),
     });
     const data = await response.json();
     if (response.ok) {
       setMessage("Zona guardada correctamente.");
+      setForm(emptyForm);
     } else {
       setError(data.error || "No se pudo guardar la zona.");
     }
@@ -86,11 +151,24 @@ export default function CoveragePage() {
           <div className="checkout-grid-2">
             <label className="field">
               <span className="field-label">Código postal (5 dígitos) *</span>
-              <input className="input tnum" name="cp" maxLength={5} required placeholder="02000" />
+              <input
+                className="input tnum"
+                name="cp"
+                maxLength={5}
+                required
+                placeholder="02000"
+                value={form.cp}
+                onChange={(event) => setForm((prev) => ({ ...prev, cp: event.target.value.replace(/\D/g, "").slice(0, 5) }))}
+              />
             </label>
             <label className="field">
               <span className="field-label">Estado *</span>
-              <select className="select" name="status" defaultValue="activo">
+              <select
+                className="select"
+                name="status"
+                value={form.status}
+                onChange={(event) => setForm((prev) => ({ ...prev, status: event.target.value }))}
+              >
                 <option value="pendiente">Pendiente</option>
                 <option value="activo">Activo</option>
                 <option value="pausado">Pausado</option>
@@ -100,17 +178,66 @@ export default function CoveragePage() {
           <div className="checkout-grid-2">
             <label className="field">
               <span className="field-label">Entidad *</span>
-              <input className="input" name="entidad" required placeholder="Ciudad de México" />
+              <input
+                className="input"
+                name="entidad"
+                required
+                placeholder="Ciudad de México"
+                value={form.entidad}
+                onChange={(event) => setForm((prev) => ({ ...prev, entidad: event.target.value }))}
+              />
             </label>
             <label className="field">
               <span className="field-label">Alcaldía o municipio *</span>
-              <input className="input" name="municipio" required placeholder="Azcapotzalco" />
+              <input
+                className="input"
+                name="municipio"
+                required
+                placeholder="Azcapotzalco"
+                value={form.municipio}
+                onChange={(event) => setForm((prev) => ({ ...prev, municipio: event.target.value }))}
+              />
             </label>
           </div>
-          <label className="field">
-            <span className="field-label">Tarifa en pesos MXN (vacía = pendiente, 0 = envío gratis)</span>
-            <input className="input tnum" name="fee" placeholder="85" />
-          </label>
+          <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+            <legend className="field-label">Tarifa de envío</legend>
+            <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <input
+                type="radio"
+                name="feeMode"
+                checked={form.feeMode === "cobrar"}
+                onChange={() => setForm((prev) => ({ ...prev, feeMode: "cobrar" }))}
+              />
+              Cobrar envío
+            </label>
+            <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <input
+                type="radio"
+                name="feeMode"
+                checked={form.feeMode === "gratis"}
+                onChange={() => setForm((prev) => ({ ...prev, feeMode: "gratis", fee: "" }))}
+              />
+              Envío gratis
+            </label>
+            {form.status !== "activo" ? (
+              <p className="field-hint">Sin tarifa, la zona se guarda como pendiente hasta definir el cobro.</p>
+            ) : (
+              <p className="field-hint">Para activar, elige Cobrar envío con un importe o Envío gratis.</p>
+            )}
+          </fieldset>
+          {form.feeMode === "cobrar" ? (
+            <label className="field">
+              <span className="field-label">Importe en pesos MXN</span>
+              <input
+                className="input tnum"
+                name="fee"
+                inputMode="decimal"
+                placeholder="85"
+                value={form.fee}
+                onChange={(event) => setForm((prev) => ({ ...prev, fee: event.target.value }))}
+              />
+            </label>
+          ) : null}
           <div>
             <button className="btn btn-primary" type="submit">Guardar zona</button>
           </div>
@@ -142,35 +269,50 @@ export default function CoveragePage() {
                   <th>Tarifa</th>
                   <th>Estado</th>
                   <th>Último cambio</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
-                {zones.map((zone) => (
-                  <tr key={zone.cp}>
-                    <td className="tnum"><strong>{zone.cp}</strong></td>
-                    <td>{zone.municipio}, {zone.entidad}</td>
-                    <td className="tnum">
-                      {zone.fee_cents === null ? "Pendiente" : `$${(zone.fee_cents / 100).toFixed(2)}`}
-                    </td>
-                    <td>
-                      <span
-                        className={`badge ${
-                          zone.status === "activo"
-                            ? "ok"
-                            : zone.status === "pendiente"
-                              ? "warn"
-                              : "err"
-                        }`}
-                      >
-                        {zone.status}
-                      </span>
-                    </td>
-                    <td className="field-hint">
-                      {new Date(zone.updated_at).toLocaleString("es-MX")}
-                      {zone.updated_by ? ` · ${zone.updated_by}` : ""}
-                    </td>
-                  </tr>
-                ))}
+                {zones.map((zone) => {
+                  const missingFee = zone.status === "activo" && zone.fee_cents === null;
+                  return (
+                    <tr key={zone.cp}>
+                      <td className="tnum"><strong>{String(zone.cp)}</strong></td>
+                      <td>{zone.municipio}, {zone.entidad}</td>
+                      <td className="tnum">
+                        {missingFee
+                          ? "Falta definir tarifa"
+                          : zone.fee_cents === null
+                            ? "Pendiente"
+                            : zone.fee_cents === 0
+                              ? "Envío gratis · $0.00"
+                              : `$${(zone.fee_cents / 100).toFixed(2)}`}
+                      </td>
+                      <td>
+                        <span
+                          className={`badge ${
+                            zone.status === "activo"
+                              ? "ok"
+                              : zone.status === "pendiente"
+                                ? "warn"
+                                : "err"
+                          }`}
+                        >
+                          {zone.status}
+                        </span>
+                      </td>
+                      <td className="field-hint">
+                        {new Date(zone.updated_at).toLocaleString("es-MX")}
+                        {zone.updated_by ? ` · ${zone.updated_by}` : ""}
+                      </td>
+                      <td>
+                        <button className="btn btn-secondary btn-sm" type="button" onClick={() => editZone(zone)}>
+                          {missingFee ? "Editar tarifa" : "Editar"}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
