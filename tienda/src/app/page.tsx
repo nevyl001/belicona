@@ -1,13 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { StoreFooter } from "@/components/StoreFooter";
 import { StoreHeader } from "@/components/StoreHeader";
-import { addCartQuantity, countCartItems, readCart } from "@/lib/cart";
+import {
+  CART_UPDATED_EVENT,
+  CartLine,
+  addCartQuantity,
+  countCartItems,
+  readCart,
+} from "@/lib/cart";
 import { formatMxn } from "@/lib/money";
 import {
   formatPresentationChip,
+  resolveCommercialCopy,
   resolveFlavorTheme,
   resolveProductMedia,
 } from "@/lib/productMedia";
@@ -42,12 +49,15 @@ export default function CatalogPage() {
 
   const [justAddedPresId, setJustAddedPresId] = useState<string>("");
   const [cartNotice, setCartNotice] = useState<string>("");
-  const [totalCartCount, setTotalCartCount] = useState<number>(0);
+  const [cartLines, setCartLines] = useState<CartLine[]>([]);
   const [cartPulseKey, setCartPulseKey] = useState<number>(0);
   const confirmTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    setTotalCartCount(countCartItems(readCart()));
+    const syncCart = () => setCartLines(readCart());
+    syncCart();
+    window.addEventListener("storage", syncCart);
+    window.addEventListener(CART_UPDATED_EVENT, syncCart);
 
     fetch("/api/catalog", { cache: "no-store" })
       .then(async (res) => {
@@ -76,6 +86,8 @@ export default function CatalogPage() {
       });
 
     return () => {
+      window.removeEventListener("storage", syncCart);
+      window.removeEventListener(CART_UPDATED_EVENT, syncCart);
       if (confirmTimerRef.current) window.clearTimeout(confirmTimerRef.current);
     };
   }, []);
@@ -94,11 +106,10 @@ export default function CatalogPage() {
     );
   }, [activeArticle, selectedByArticle]);
 
-  const activePresIndex = useMemo(() => {
-    if (!activeArticle || !activePresentation) return 0;
-    const idx = activeArticle.presentations.findIndex((p) => p.id === activePresentation.id);
-    return Math.max(0, idx);
-  }, [activeArticle, activePresentation]);
+  const commercialCopy = useMemo(() => {
+    if (!activeArticle) return { title: "", description: "" };
+    return resolveCommercialCopy(activeArticle.name, activeArticle.description);
+  }, [activeArticle]);
 
   const flavorTheme = useMemo(
     () => resolveFlavorTheme(activeArticle?.name || "Belicona"),
@@ -116,6 +127,41 @@ export default function CatalogPage() {
     showEditorialPack && media.secondaryEditorialUrl
       ? media.secondaryEditorialUrl
       : media.primaryUrl;
+
+  // Base per-unit rate from smallest multi-can pack to derive genuine savings only
+  const baseUnitCents = useMemo(() => {
+    if (!activeArticle) return null;
+    const candidates = activeArticle.presentations
+      .map((p) => {
+        const chip = formatPresentationChip(p.name, activeArticle.unitLabel);
+        return chip.unitCount && chip.unitCount > 0
+          ? { count: chip.unitCount, unitPrice: p.priceCents / chip.unitCount }
+          : null;
+      })
+      .filter((x): x is { count: number; unitPrice: number } => Boolean(x))
+      .sort((a, b) => a.count - b.count);
+    return candidates[0]?.unitPrice ?? null;
+  }, [activeArticle]);
+
+  const cartPriceMap = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const art of articles) {
+      for (const pres of art.presentations) {
+        map[pres.id] = pres.priceCents;
+      }
+    }
+    return map;
+  }, [articles]);
+
+  const totalCartCount = countCartItems(cartLines);
+  const totalCartCents = useMemo(
+    () =>
+      cartLines.reduce(
+        (sum, line) => sum + (cartPriceMap[line.presentationId] ?? 0) * line.quantity,
+        0
+      ),
+    [cartLines, cartPriceMap]
+  );
 
   function handleSelectArticle(articleId: string) {
     if (articleId === activeArticleId) return;
@@ -154,8 +200,7 @@ export default function CatalogPage() {
       desired,
       activePresentation.available
     );
-    const totalCount = countCartItems(lines);
-    setTotalCartCount(totalCount);
+    setCartLines(lines);
     setCartPulseKey((prev) => prev + 1);
 
     if (added <= 0) {
@@ -178,7 +223,7 @@ export default function CatalogPage() {
     if (confirmTimerRef.current) window.clearTimeout(confirmTimerRef.current);
     confirmTimerRef.current = window.setTimeout(() => {
       setJustAddedPresId((curr) => (curr === activePresentation.id ? "" : curr));
-    }, 2400);
+    }, 2200);
   }
 
   const presMeta = activePresentation
@@ -198,22 +243,12 @@ export default function CatalogPage() {
       <StoreHeader cartPulseKey={cartPulseKey} />
 
       <main className="store-shell">
-        <div className="catalog-topbar">
-          <p className="eyebrow">Belicona · Tienda Oficial</p>
-          <span className="catalog-origin">
-            <span className="catalog-origin-dot" aria-hidden="true" />
-            Cobertura por código postal
-          </span>
-        </div>
-
         {loading ? (
           <div className="catalog-editorial" aria-busy="true">
-            <div className="product-stage" style={{ minHeight: 420 }}>
-              <div className="product-stage-frame">
-                <p className="muted">Cargando catálogo oficial…</p>
-              </div>
+            <div className="product-stage" style={{ display: "grid", placeItems: "center" }}>
+              <p className="muted">Cargando Belicona…</p>
             </div>
-            <div className="product-buy-panel" style={{ minHeight: 360 }}>
+            <div className="product-buy-col">
               <p className="muted">Preparando presentaciones y disponibilidad…</p>
             </div>
           </div>
@@ -234,6 +269,7 @@ export default function CatalogPage() {
               <div className="flavor-switcher" role="tablist" aria-label="Sabores disponibles">
                 {articles.map((article) => {
                   const theme = resolveFlavorTheme(article.name);
+                  const copy = resolveCommercialCopy(article.name, article.description);
                   const selected = article.id === activeArticle.id;
                   return (
                     <button
@@ -249,35 +285,28 @@ export default function CatalogPage() {
                         style={{ backgroundColor: theme.accentHex }}
                         aria-hidden="true"
                       />
-                      <span>{article.name}</span>
+                      <span>{copy.title}</span>
                     </button>
                   );
                 })}
               </div>
             )}
 
-            <section className="catalog-editorial stage-enter" aria-label="Producto destacado">
-              <div
-                className="product-stage"
-                style={{ borderColor: flavorTheme.auraEdge }}
-              >
+            <section className="catalog-editorial stage-enter" aria-label="Producto protagonista">
+              {/* LEFT: Editorial Stage */}
+              <div className="product-stage" style={{ borderColor: flavorTheme.auraEdge }}>
                 <div
                   className="product-stage-aura"
                   style={{ background: flavorTheme.auraBg }}
                   aria-hidden="true"
                 />
 
-                <div className="product-stage-header">
-                  <span
-                    className="product-stage-tag"
-                    style={{
-                      background: flavorTheme.badgeBg,
-                      borderColor: flavorTheme.badgeBorder,
-                      color: "#f5f2eb",
-                    }}
-                  >
-                    {flavorTheme.label} · 5.0% Alc. Vol.
-                  </span>
+                <div className="stage-glass-top">
+                  <div className="stage-glass-pills" aria-label="Especificaciones de la bebida">
+                    <span className="glass-pill">5.0% Alc. Vol.</span>
+                    <span className="glass-pill">355 ml</span>
+                    <span className="glass-pill">100% Agave Azul</span>
+                  </div>
 
                   {media.secondaryEditorialUrl && (
                     <button
@@ -286,40 +315,37 @@ export default function CatalogPage() {
                       onClick={() => setShowEditorialPack((v) => !v)}
                       aria-pressed={showEditorialPack}
                     >
-                      {showEditorialPack ? "Ver lata individual" : "Ver familia de sabores"}
+                      {showEditorialPack ? "Ver lata individual" : "Explorar sabores"}
                     </button>
                   )}
                 </div>
 
-                <div className="product-stage-frame">
-                  <img
-                    key={displayedPhotoUrl}
-                    src={displayedPhotoUrl}
-                    alt={`${activeArticle.name} — Belicona`}
-                    className="product-stage-img"
-                  />
-                </div>
-
-                {media.missingIndividualNote && (
-                  <div className="product-stage-footer">
-                    <span className="field-hint">{media.missingIndividualNote}</span>
-                  </div>
-                )}
+                <img
+                  key={displayedPhotoUrl}
+                  src={displayedPhotoUrl}
+                  alt={commercialCopy.title}
+                  className="product-stage-img"
+                />
               </div>
 
-              <div className="product-buy-panel">
+              {/* RIGHT: Clean Open Buy Panel */}
+              <div className="product-buy-col">
                 <div>
-                  <p className="eyebrow">Edición oficial · 355 ml</p>
-                  <h1 className="product-title">{activeArticle.name}</h1>
-                  {activeArticle.description && (
-                    <p className="product-desc">{activeArticle.description}</p>
-                  )}
+                  <p className="eyebrow">Destilado de agave · Pulpa natural</p>
+                  <h1 className="product-title">{commercialCopy.title}</h1>
+                  <p className="product-desc">{commercialCopy.description}</p>
+                </div>
+
+                <div className="attribute-strip" aria-label="Notas de consumo">
+                  <span className="attribute-pill">Sírvela bien fría</span>
+                  <span className="attribute-pill">Fruta natural</span>
+                  <span className="attribute-pill">Envío a domicilio</span>
                 </div>
 
                 {activeArticle.presentations.length > 0 && activePresentation && presMeta ? (
                   <>
-                    <div className="pres-section">
-                      <div className="pres-section-head">
+                    <div style={{ display: "grid", gap: 10 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
                         <span className="field-label" id="pres-group-label">
                           Elige presentación
                         </span>
@@ -327,53 +353,83 @@ export default function CatalogPage() {
                       </div>
 
                       <div
-                        className="pres-segmented"
+                        className="pres-cards-grid"
                         role="radiogroup"
                         aria-labelledby="pres-group-label"
-                        style={
-                          {
-                            "--pres-count": activeArticle.presentations.length,
-                            "--pres-index": activePresIndex,
-                          } as CSSProperties
-                        }
                       >
-                        <div className="pres-slider" aria-hidden="true" />
                         {activeArticle.presentations.map((pres) => {
                           const chip = formatPresentationChip(pres.name, activeArticle.unitLabel);
                           const isSelected = pres.id === activePresentation.id;
                           const isOut = pres.soldOut || pres.available <= 0;
+                          const unitCents =
+                            chip.unitCount && chip.unitCount > 1
+                              ? Math.round(pres.priceCents / chip.unitCount)
+                              : null;
+
+                          let savingsPesos = 0;
+                          if (
+                            !isOut &&
+                            baseUnitCents &&
+                            chip.unitCount &&
+                            chip.unitCount > 1 &&
+                            pres.priceCents < baseUnitCents * chip.unitCount
+                          ) {
+                            savingsPesos = Math.round(
+                              (baseUnitCents * chip.unitCount - pres.priceCents) / 100
+                            );
+                          }
+
                           return (
                             <button
                               key={pres.id}
                               type="button"
                               role="radio"
                               aria-checked={isSelected}
-                              className={`pres-chip ${isSelected ? "is-selected" : ""} ${isOut ? "is-soldout" : ""}`}
+                              className={`pres-card ${isSelected ? "is-selected" : ""} ${isOut ? "is-soldout" : ""}`}
                               onClick={() => handleSelectPresentation(activeArticle.id, pres.id)}
                             >
-                              <span className="pres-chip-main">{chip.shortLabel}</span>
-                              <span className="pres-chip-sub">
-                                {isOut ? "Agotado" : formatMxn(pres.priceCents)}
-                              </span>
+                              <div className="pres-card-top">
+                                <span className="pres-card-title">{chip.shortLabel}</span>
+                                {savingsPesos >= 1 && (
+                                  <span className="pres-save-badge tnum">
+                                    Ahorra ${savingsPesos}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div>
+                                <div className="pres-card-price">
+                                  {isOut ? "Agotado" : formatMxn(pres.priceCents)}
+                                </div>
+                                {unitCents && !isOut && (
+                                  <div className="pres-card-unit">
+                                    ${Math.round(unitCents / 100)}/{activeArticle.unitLabel}
+                                  </div>
+                                )}
+                              </div>
                             </button>
                           );
                         })}
                       </div>
                     </div>
 
-                    <div className="pres-meta-bar" aria-live="polite">
-                      <div className="price-block">
-                        <span className="price-figure">{formatMxn(activePresentation.priceCents)}</span>
-                        <span className="price-unit-note">
+                    <div className="price-urgency-row" aria-live="polite">
+                      <div>
+                        <div className="price-figure">
+                          {formatMxn(activePresentation.priceCents)}
+                          <span className="price-currency">MXN</span>
+                        </div>
+                        <div className="price-unit-note">
                           {activePresentation.name} ·{" "}
                           {presMeta.isPack ? "Paquete sellado" : `Por ${activeArticle.unitLabel}`}
-                        </span>
+                        </div>
                       </div>
 
                       {!isAvailable ? (
                         <span className="stock-pill is-out">Presentación agotada</span>
                       ) : activePresentation.available <= 3 ? (
                         <span className="stock-pill is-low tnum">
+                          <span className="pulse-dot" aria-hidden="true" />
                           Últimas {activePresentation.available} disponibles
                         </span>
                       ) : (
@@ -432,15 +488,16 @@ export default function CatalogPage() {
                         </div>
                       )}
 
-                      {(totalCartCount > 0 || isConfirmedForActive) && (
+                      {totalCartCount > 0 && (
                         <div className="post-add-bar" role="status">
-                          <span>
+                          <span className="tnum">
                             {totalCartCount === 1
-                              ? "1 artículo listo en tu carrito"
-                              : `${totalCartCount} artículos listos en tu carrito`}
+                              ? "1 artículo en tu carrito"
+                              : `${totalCartCount} artículos en tu carrito`}
+                            {totalCartCents > 0 ? ` · ${formatMxn(totalCartCents)}` : ""}
                           </span>
                           <Link href="/carrito" className="btn btn-secondary btn-sm">
-                            Ver carrito →
+                            Finalizar pedido →
                           </Link>
                         </div>
                       )}
@@ -452,17 +509,42 @@ export default function CatalogPage() {
                   </div>
                 )}
 
-                <p className="field-hint">
-                  Compra como invitado sin crear cuenta. Verificas cobertura con tu código postal antes de ingresar tu domicilio.
-                </p>
+                <div className="trust-strip" aria-label="Garantías de compra">
+                  <span className="trust-item">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                      <circle cx="12" cy="7" r="4" />
+                    </svg>
+                    Compra sin registro
+                  </span>
+                  <span className="trust-item">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                    </svg>
+                    Pago seguro con Clip
+                  </span>
+                  <span className="trust-item">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                    </svg>
+                    Venta exclusiva +18
+                  </span>
+                </div>
               </div>
             </section>
 
+            {media.missingIndividualNote && (
+              <p className="field-hint" style={{ marginTop: 14 }}>
+                {media.missingIndividualNote}
+              </p>
+            )}
+
             {articles.length > 1 && (
               <section className="multi-catalog-section" aria-label="Todos los sabores del catálogo">
-                <div className="pres-section-head">
-                  <h2 style={{ margin: 0, fontSize: "1.35rem" }}>Explora todos los sabores</h2>
-                  <span className="field-hint">{articles.length} productos publicados</span>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+                  <h2 style={{ margin: 0, fontSize: "1.4rem" }}>Explora más sabores</h2>
+                  <span className="field-hint">{articles.length} disponibles</span>
                 </div>
                 <div className="catalog-grid">
                   {articles.map((article) => {
@@ -471,6 +553,7 @@ export default function CatalogPage() {
                       article.photoPath,
                       article.photoUrl
                     );
+                    const artCopy = resolveCommercialCopy(article.name, article.description);
                     const minPrice = article.presentations.length
                       ? Math.min(...article.presentations.map((p) => p.priceCents))
                       : 0;
@@ -484,11 +567,11 @@ export default function CatalogPage() {
                         onClick={() => handleSelectArticle(article.id)}
                       >
                         <div className="catalog-mini-media">
-                          <img src={artMedia.primaryUrl} alt={article.name} />
+                          <img src={artMedia.primaryUrl} alt={artCopy.title} />
                         </div>
                         <div>
-                          <div style={{ fontWeight: 700, fontSize: "1.05rem" }}>{article.name}</div>
-                          <div className="field-hint" style={{ marginTop: 4 }}>
+                          <div style={{ fontWeight: 700, fontSize: "1.05rem" }}>{artCopy.title}</div>
+                          <div className="field-hint tnum" style={{ marginTop: 4 }}>
                             {article.presentations.length > 0
                               ? `Desde ${formatMxn(minPrice)} · ${anyStock ? "Disponible" : "Agotado"}`
                               : "Sin presentaciones"}

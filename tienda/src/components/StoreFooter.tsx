@@ -12,7 +12,7 @@ export function StoreFooter() {
         </div>
         <div className="store-footer-links">
           <Link href="/">Catálogo</Link>
-          <Link href="/seguir">Seguir mi pedido</Link>
+          <Link href="/seguir">Seguir pedido</Link>
           <Link href="/carrito">Carrito</Link>
         </div>
       </div>

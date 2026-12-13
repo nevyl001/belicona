@@ -16,26 +16,24 @@ export function StoreHeader({ cartPulseKey = 0 }: { cartPulseKey?: number }) {
       const next = countCartItems(readCart());
       if (next > prevCountRef.current && prevCountRef.current >= 0) {
         setPulsing(true);
-        window.setTimeout(() => setPulsing(false), 320);
+        window.setTimeout(() => setPulsing(false), 260);
       }
       prevCountRef.current = next;
       setCount(next);
     };
     sync();
-    const onStorage = () => sync();
-    const onCartEvent = () => sync();
-    window.addEventListener("storage", onStorage);
-    window.addEventListener(CART_UPDATED_EVENT, onCartEvent);
+    window.addEventListener("storage", sync);
+    window.addEventListener(CART_UPDATED_EVENT, sync);
     return () => {
-      window.removeEventListener("storage", onStorage);
-      window.removeEventListener(CART_UPDATED_EVENT, onCartEvent);
+      window.removeEventListener("storage", sync);
+      window.removeEventListener(CART_UPDATED_EVENT, sync);
     };
   }, []);
 
   useEffect(() => {
     if (!cartPulseKey) return;
     setPulsing(true);
-    const id = window.setTimeout(() => setPulsing(false), 320);
+    const id = window.setTimeout(() => setPulsing(false), 260);
     return () => window.clearTimeout(id);
   }, [cartPulseKey]);
 
@@ -45,13 +43,12 @@ export function StoreHeader({ cartPulseKey = 0 }: { cartPulseKey?: number }) {
   return (
     <header className="store-header">
       <div className="store-header-inner">
-        <Link href="/" className="store-brand" aria-label="Belicona Tienda Oficial — Ir al catálogo">
+        <Link href="/" className="store-brand" aria-label="Belicona — Ir a la tienda">
           <img
             src="/brand/logo-belicona.webp"
             alt="Belicona"
             className="store-brand-logo"
           />
-          <span className="store-brand-badge">Tienda Oficial</span>
         </Link>
 
         <nav className="store-nav" aria-label="Navegación principal">
@@ -59,7 +56,21 @@ export function StoreHeader({ cartPulseKey = 0 }: { cartPulseKey?: number }) {
             href="/seguir"
             className={`store-nav-link ${isTrack ? "is-active" : ""}`}
           >
-            Seguir mi pedido
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+              <circle cx="12" cy="10" r="3" />
+            </svg>
+            <span>Seguir pedido</span>
           </Link>
 
           <Link
@@ -83,7 +94,9 @@ export function StoreHeader({ cartPulseKey = 0 }: { cartPulseKey?: number }) {
               <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
             </svg>
             <span>Carrito</span>
-            <span className={`cart-count-pill ${count > 0 ? "has-items" : ""} ${pulsing ? "is-pulsing" : ""}`}>
+            <span
+              className={`cart-count-pill tnum ${count > 0 ? "has-items" : ""} ${pulsing ? "is-pulsing" : ""}`}
+            >
               {count}
             </span>
           </Link>

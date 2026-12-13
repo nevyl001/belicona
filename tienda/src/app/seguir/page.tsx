@@ -56,19 +56,26 @@ function SeguirContent() {
   }
 
   return (
-    <main className="store-shell">
+    <main className="store-shell track-halo-shell">
       <div className="track-wrap stage-enter">
         <div className="track-header">
+          <div className="track-icon-badge" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+              <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+              <line x1="12" y1="22.08" x2="12" y2="12" />
+            </svg>
+          </div>
           <p className="eyebrow">Consulta como invitado</p>
-          <h1 style={{ margin: 0, fontSize: "clamp(1.9rem, 4.2vw, 2.7rem)" }}>
+          <h1 style={{ margin: 0, fontSize: "clamp(2rem, 4.2vw, 2.75rem)" }}>
             Seguir mi pedido
           </h1>
-          <p className="muted" style={{ margin: 0 }}>
-            Ingresa el correo con el que compraste y tu número de orden para pagar con Clip, adjuntar comprobante o revisar tu envío.
+          <p className="muted" style={{ margin: 0, maxWidth: "44ch" }}>
+            Ingresa tu correo y número de orden para consultar el avance, pagar con Clip o revisar tu guía de envío.
           </p>
         </div>
 
-        <form className="card track-form-card" onSubmit={onSubmit} style={{ display: "grid", gap: 14 }}>
+        <form className="card track-form-card" onSubmit={onSubmit} style={{ display: "grid", gap: 15 }}>
           <label className="field">
             <span className="field-label">Correo con el que compraste</span>
             <input
@@ -85,7 +92,7 @@ function SeguirContent() {
           <label className="field">
             <span className="field-label">Número de orden (folio)</span>
             <input
-              className="input"
+              className="input tnum"
               type="text"
               required
               placeholder="Ej. BEL-261213-XXXX"
@@ -101,7 +108,7 @@ function SeguirContent() {
           )}
 
           <button type="submit" className="btn btn-primary btn-block" disabled={loading}>
-            {loading ? "Consultando pedido…" : "Consultar pedido"}
+            {loading ? "Consultando orden…" : "Consultar estado de orden"}
           </button>
         </form>
 
@@ -113,6 +120,21 @@ function SeguirContent() {
             onReload={() => lookupOrder(email, folio)}
           />
         )}
+
+        <section className="track-steps-guide" aria-label="Cómo funciona tu pedido">
+          <div className="track-step-mini">
+            <span className="track-step-num">Paso 1</span>
+            <span className="track-step-title">Confirmamos envío</span>
+          </div>
+          <div className="track-step-mini">
+            <span className="track-step-num">Paso 2</span>
+            <span className="track-step-title">Pagas con tu enlace Clip</span>
+          </div>
+          <div className="track-step-mini">
+            <span className="track-step-num">Paso 3</span>
+            <span className="track-step-title">Recibes tu pedido</span>
+          </div>
+        </section>
       </div>
     </main>
   );

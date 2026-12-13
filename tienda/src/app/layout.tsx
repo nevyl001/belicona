@@ -17,16 +17,16 @@ const sansFont = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Belicona | Tienda Oficial",
+  title: "Belicona | Destilado de Agave Azul y Pulpa Natural",
   description:
-    "Compra latas y paquetes Belicona en línea con cobertura por código postal y envío desde CDMX.",
+    "Bebida preparada con destilado 100% de agave azul y pulpa natural, 5.0% Alc. Vol., 355 ml. Envío directo a tu domicilio.",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#060608",
+  themeColor: "#08080a",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
