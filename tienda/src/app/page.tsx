@@ -98,14 +98,14 @@ export default function HomePage() {
 
       <main className="store-shell">
         {/* Hero Editorial de Marca (Compacto y de Alto Impacto) */}
-        <section className="brand-hero stage-enter" aria-label="Belicona Destilado 100% Agave Azul">
+        <section className="brand-hero stage-enter" aria-label="Belicona · La bebida oficial del Abelito">
           <div className="brand-hero-copy">
-            <p className="eyebrow">Edición Craft · 355 ml · 5.0% Alc. Vol.</p>
+            <p className="eyebrow">Destilado 100% Agave Azul · Pulpa Natural · 5.0% Alc. Vol.</p>
             <h1 className="brand-hero-title">
-              DESTILADO 100% AGAVE AZUL · PULPA NATURAL
+              LA BEBIDA OFICIAL DEL ABELITO, AHORA EN SU TIENDA OFICIAL
             </h1>
             <p className="brand-hero-sub">
-              Elige tu sabor favorito en presentaciones de 6, 12 o 24 latas listas para enfriar y disfrutar.
+              Elige tu sabor favorito en presentaciones de 6, 12 o 24 latas de 355 ml listas para enfriar y disfrutar.
             </p>
             <span className="brand-hero-ship-badge">
               Envío GRATIS en CDMX en pedidos desde $1,500 MXN
