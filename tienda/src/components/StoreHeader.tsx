@@ -5,9 +5,6 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CART_UPDATED_EVENT, countCartItems, readCart } from "@/lib/cart";
 
-const DIRECTORY_URL =
-  process.env.NEXT_PUBLIC_DIRECTORY_URL || "https://www.belicona.mx/shop";
-
 export function StoreHeader({ cartPulseKey = 0 }: { cartPulseKey?: number }) {
   const pathname = usePathname();
   const [count, setCount] = useState(0);
@@ -90,16 +87,6 @@ export function StoreHeader({ cartPulseKey = 0 }: { cartPulseKey?: number }) {
               {count}
             </span>
           </Link>
-
-          <a
-            href={DIRECTORY_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="store-nav-secondary"
-          >
-            Puntos de venta
-            <span aria-hidden="true" className="ext-arrow">↗</span>
-          </a>
         </nav>
       </div>
     </header>

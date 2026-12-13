@@ -225,7 +225,7 @@ export default function CatalogPage() {
           <div className="card">
             <h1>Catálogo en preparación</h1>
             <p className="muted">
-              Aún no hay productos publicados en este momento. Vuelve pronto o consulta nuestros puntos de venta.
+              Aún no hay productos publicados en este momento. Vuelve pronto para comprar en línea.
             </p>
           </div>
         ) : (

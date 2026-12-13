@@ -1,8 +1,5 @@
 import Link from "next/link";
 
-const DIRECTORY_URL =
-  process.env.NEXT_PUBLIC_DIRECTORY_URL || "https://www.belicona.mx/shop";
-
 export function StoreFooter() {
   return (
     <footer className="store-footer">
@@ -16,9 +13,7 @@ export function StoreFooter() {
         <div className="store-footer-links">
           <Link href="/">Catálogo</Link>
           <Link href="/seguir">Seguir mi pedido</Link>
-          <a href={DIRECTORY_URL} target="_blank" rel="noopener noreferrer">
-            Puntos de venta ↗
-          </a>
+          <Link href="/carrito">Carrito</Link>
         </div>
       </div>
     </footer>
