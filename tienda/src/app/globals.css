@@ -137,6 +137,21 @@ textarea {
   object-fit: contain;
 }
 
+.store-brand-divider {
+  width: 1px;
+  height: 15px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.store-brand-official {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(235, 232, 224, 0.62);
+  white-space: nowrap;
+}
+
 .store-brand-badge {
   display: inline-flex;
   align-items: center;
@@ -1724,6 +1739,11 @@ textarea {
 
   .store-brand-logo {
     height: 24px;
+  }
+
+  .store-brand-divider,
+  .store-brand-official {
+    display: none;
   }
 
   .store-nav {

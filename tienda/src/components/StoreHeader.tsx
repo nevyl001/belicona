@@ -53,12 +53,14 @@ export function StoreHeader({ cartPulseKey = 0 }: { cartPulseKey?: number }) {
   return (
     <header className="store-header">
       <div className="store-header-inner">
-        <Link href="/" className="store-brand" aria-label="Belicona — Ir a la tienda">
+        <Link href="/" className="store-brand" aria-label="Belicona Tienda Oficial — Ir a la tienda">
           <img
             src="/brand/logo-belicona.webp"
             alt="Belicona"
             className="store-brand-logo"
           />
+          <span className="store-brand-divider" aria-hidden="true" />
+          <span className="store-brand-official">Tienda Oficial</span>
         </Link>
 
         <nav className="store-nav" aria-label="Navegación principal">
