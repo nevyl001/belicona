@@ -49,7 +49,7 @@ const flavors = [
     lookupNames: ["Belicona Piña-Coco Edición Limitada"],
     name: "Belicona Piña-Coco Edición Limitada",
     description: "Edición limitada tropical con mezcla de piña madura y crema suave de coco balanceada con destilado 100% de agave azul.",
-    photoPath: "/productos/pina-coco.png",
+    photoPath: "/productos/pina-coco.webp",
     prefix: "PREV-PIN",
     label: "piña-coco",
   },

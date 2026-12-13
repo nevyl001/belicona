@@ -98,9 +98,9 @@ textarea {
 ========================================================= */
 
 .store-shell {
-  width: min(1280px, 100%);
+  width: min(1360px, 100%);
   margin: 0 auto;
-  padding: clamp(18px, 3vw, 34px) clamp(16px, 3.2vw, 32px) clamp(44px, 5.5vw, 76px);
+  padding: clamp(18px, 3vw, 34px) clamp(16px, 2.8vw, 32px) clamp(44px, 5.5vw, 76px);
   flex: 1 0 auto;
 }
 
@@ -115,9 +115,9 @@ textarea {
 }
 
 .store-header-inner {
-  width: min(1240px, 100%);
+  width: min(1360px, 100%);
   margin: 0 auto;
-  padding: 12px clamp(16px, 3.2vw, 32px);
+  padding: 12px clamp(16px, 2.8vw, 32px);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -248,9 +248,9 @@ textarea {
 }
 
 .store-footer-inner {
-  width: min(1240px, 100%);
+  width: min(1360px, 100%);
   margin: 0 auto;
-  padding: 22px clamp(24px, 4vw, 48px) calc(26px + env(safe-area-inset-bottom, 0px));
+  padding: 22px clamp(24px, 3.5vw, 48px) calc(26px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -678,10 +678,6 @@ textarea {
   height: 100%;
   object-fit: cover;
   animation: photoCrossFade 280ms var(--ease-ui) both;
-}
-
-.product-stage-img.is-zoom-can {
-  transform: scale(1.24);
 }
 
 .stage-glass-top {
@@ -2023,13 +2019,14 @@ textarea {
 
 .storefront-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(16px, 2.2vw, 24px);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(14px, 1.5vw, 20px);
 }
 
 .pcard {
   display: flex;
   flex-direction: column;
+  height: 100%;
   border-radius: 22px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -2049,7 +2046,7 @@ textarea {
 .pcard-media-link {
   position: relative;
   display: block;
-  aspect-ratio: 4 / 5;
+  aspect-ratio: 1 / 1;
   width: 100%;
   overflow: hidden;
   background: #0a0a0d;
@@ -2060,7 +2057,7 @@ textarea {
   inset: 0;
   z-index: 2;
   mix-blend-mode: screen;
-  opacity: 0.48;
+  opacity: 0.18;
   pointer-events: none;
 }
 
@@ -2068,19 +2065,12 @@ textarea {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center;
   transition: transform 320ms var(--ease-ui);
-}
-
-.pcard-img.is-zoom-can {
-  transform: scale(1.26);
 }
 
 .pcard:hover .pcard-img {
   transform: scale(1.03);
-}
-
-.pcard:hover .pcard-img.is-zoom-can {
-  transform: scale(1.3);
 }
 
 .pcard-pills {
@@ -2095,18 +2085,20 @@ textarea {
 }
 
 .pcard-body {
-  padding: 18px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   flex: 1 1 auto;
 }
 
 .pcard-title {
   margin: 0;
   font-family: var(--font-display), var(--font-sans), sans-serif;
-  font-size: 1.32rem;
+  font-size: 1.14rem;
   font-weight: 800;
+  line-height: 1.18;
+  min-height: 2.36em;
   letter-spacing: -0.025em;
   color: var(--text);
 }
@@ -2118,28 +2110,29 @@ textarea {
 .pcard-desc {
   margin: 0;
   color: var(--text-soft);
-  font-size: 0.875rem;
-  line-height: 1.5;
+  font-size: 0.84rem;
+  line-height: 1.48;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  min-height: 2.5rem;
 }
 
 .pcard-price-block {
   margin-top: auto;
-  padding-top: 8px;
+  padding-top: 10px;
   border-top: 1px solid var(--border);
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
 .pcard-price-main {
   font-family: var(--font-display), var(--font-sans), sans-serif;
-  font-size: 1.15rem;
+  font-size: 1.04rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--text);
@@ -2147,8 +2140,15 @@ textarea {
 
 .pcard-actions {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 8px;
+}
+
+.pcard-actions .btn-sm {
+  min-height: 40px;
+  padding: 8px 10px;
+  font-size: 0.78rem;
+  white-space: nowrap;
 }
 
 /* Breadcrumb + Other flavors strip on Product Detail */
@@ -2187,7 +2187,7 @@ textarea {
   gap: 14px;
 }
 
-@media (max-width: 1020px) {
+@media (max-width: 1120px) {
   .storefront-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2212,6 +2212,11 @@ textarea {
 @media (max-width: 640px) {
   .storefront-grid {
     grid-template-columns: 1fr;
+  }
+
+  .pcard-title,
+  .pcard-desc {
+    min-height: 0;
   }
 
   .pcard-actions {

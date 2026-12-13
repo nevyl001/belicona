@@ -220,7 +220,7 @@ export function ProductDetailView({
             key={media.primaryUrl}
             src={media.primaryUrl}
             alt={copy.title}
-            className={`product-stage-img ${media.primaryUrl.includes("pina-coco") ? "is-zoom-can" : ""}`}
+            className="product-stage-img"
           />
         </div>
 

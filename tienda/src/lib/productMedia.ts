@@ -210,7 +210,7 @@ export function resolveProductMedia(
   }
   if (norm.includes("pina") || norm.includes("coco")) {
     return {
-      primaryUrl: "/productos/pina-coco.png",
+      primaryUrl: "/productos/pina-coco.webp",
       secondaryEditorialUrl: "/productos/sabores.webp",
       isIndividualCanPhoto: true,
       missingIndividualNote: null,

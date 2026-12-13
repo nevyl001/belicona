@@ -203,7 +203,7 @@ export default function HomePage() {
                       <img
                         src={media.primaryUrl}
                         alt={copy.title}
-                        className={`pcard-img ${media.primaryUrl.includes("pina-coco") ? "is-zoom-can" : ""}`}
+                        className="pcard-img"
                       />
                     </Link>
 

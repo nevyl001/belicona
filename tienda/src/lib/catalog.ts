@@ -75,7 +75,7 @@ const PREVIEW_FLAVOR_SEEDS = [
     name: "Belicona Piña-Coco Edición Limitada",
     description:
       "Edición limitada tropical con mezcla de piña madura y crema suave de coco balanceada con destilado 100% de agave azul.",
-    photoPath: "/productos/pina-coco.png",
+    photoPath: "/productos/pina-coco.webp",
     prefix: "PREV-PIN",
     label: "piña-coco",
   },
@@ -93,7 +93,7 @@ async function ensurePreviewPricingOnce(): Promise<void> {
       applied_at timestamptz NOT NULL DEFAULT now()
     )`);
     const already = await query("SELECT 1 FROM schema_migrations WHERE id = $1", [
-      "20261213_preview_all_flavors_v2",
+      "20261213_preview_all_flavors_v3",
     ]);
     if (!already.rowCount) {
       const wh = await query<{ id: string }>("SELECT id FROM warehouses WHERE code = 'aldana' LIMIT 1");
@@ -156,7 +156,7 @@ async function ensurePreviewPricingOnce(): Promise<void> {
         }
       }
       await query("INSERT INTO schema_migrations (id) VALUES ($1) ON CONFLICT DO NOTHING", [
-        "20261213_preview_all_flavors_v2",
+        "20261213_preview_all_flavors_v3",
       ]);
     }
     previewCatalogSynced = true;
