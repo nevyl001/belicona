@@ -33,15 +33,16 @@ if (!articleId) {
 const warehouse = await client.query("SELECT id FROM warehouses WHERE code = 'aldana'");
 await client.query(
   `INSERT INTO inventory (article_id, warehouse_id, physical, reserved, paid_to_prepare)
-   VALUES ($1, $2, 30, 0, 0)
-   ON CONFLICT (article_id, warehouse_id) DO UPDATE SET physical = GREATEST(inventory.physical, 30)`,
+   VALUES ($1, $2, 96, 0, 0)
+   ON CONFLICT (article_id, warehouse_id) DO UPDATE
+   SET physical = GREATEST(inventory.physical, inventory.reserved + inventory.paid_to_prepare + 72)`,
   [articleId, warehouse.rows[0].id]
 );
 
 const packs = [
-  ["PREV-MAR-6", "Six de maracuyá", 18000, 6],
-  ["PREV-MAR-12", "Caja de 12 maracuyá", 34000, 12],
-  ["PREV-MAR-24", "Caja de 24 maracuyá", 64000, 24],
+  ["PREV-MAR-6", "Six de maracuyá", 24000, 6],
+  ["PREV-MAR-12", "Caja de 12 maracuyá", 45600, 12],
+  ["PREV-MAR-24", "Caja de 24 maracuyá", 86400, 24],
 ];
 for (const [sku, name, price, qty] of packs) {
   const found = await client.query("SELECT id FROM presentations WHERE sku = $1", [sku]);

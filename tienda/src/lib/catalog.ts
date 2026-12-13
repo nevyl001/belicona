@@ -40,7 +40,49 @@ export async function presentationAvailability(presentationId: string): Promise<
   return Number.isFinite(available) ? available : 0;
 }
 
+let previewPricingSynced = false;
+
+async function ensurePreviewPricingOnce(): Promise<void> {
+  if (previewPricingSynced) return;
+  if (process.env.VERCEL_ENV !== "preview" && process.env.PREVIEW_MAILBOX !== "1") {
+    previewPricingSynced = true;
+    return;
+  }
+  try {
+    await query(`CREATE TABLE IF NOT EXISTS schema_migrations (
+      id text PRIMARY KEY,
+      applied_at timestamptz NOT NULL DEFAULT now()
+    )`);
+    const already = await query("SELECT 1 FROM schema_migrations WHERE id = $1", [
+      "20261213_preview_pricing_240",
+    ]);
+    if (!already.rowCount) {
+      await query("UPDATE presentations SET price_cents = 24000 WHERE sku = 'PREV-MAR-6' AND price_cents = 18000");
+      await query("UPDATE presentations SET price_cents = 45600 WHERE sku = 'PREV-MAR-12' AND price_cents = 34000");
+      await query("UPDATE presentations SET price_cents = 86400 WHERE sku = 'PREV-MAR-24' AND price_cents = 64000");
+      await query(
+        `UPDATE inventory i
+         SET physical = GREATEST(i.physical, i.reserved + i.paid_to_prepare + 72)
+         FROM articles a, warehouses w
+         WHERE i.article_id = a.id
+           AND i.warehouse_id = w.id
+           AND w.code = 'aldana'
+           AND a.name = 'Maracuyá Preview'
+           AND i.physical > 0`
+      );
+      await query(
+        "INSERT INTO schema_migrations (id) VALUES ($1) ON CONFLICT DO NOTHING",
+        ["20261213_preview_pricing_240"]
+      );
+    }
+    previewPricingSynced = true;
+  } catch {
+    // Allow retry on transient DB error
+  }
+}
+
 export async function publicCatalog(): Promise<CatalogArticle[]> {
+  await ensurePreviewPricingOnce();
   const articles = await query<{
     id: string;
     name: string;

@@ -2,7 +2,12 @@ import type { PoolClient } from "pg";
 import { query, withTx } from "./db";
 import { hashToken, newToken, sha256 } from "./crypto";
 import { lookupCoverage } from "./coverage";
-import { decideCoverage, sameEntidad } from "./coverageRules";
+import {
+  FREE_SHIPPING_THRESHOLD_CENTS,
+  calculateShippingCents,
+  decideCoverage,
+  sameEntidad,
+} from "./coverageRules";
 import { queueOrderEmail, storeUrl } from "./mail";
 
 export type CartLine = { presentationId: string; quantity: number };
@@ -94,11 +99,20 @@ export async function quoteCart(lines: CartLine[], cp: string) {
       lineTotalCents: lineTotal,
     });
   }
+  const shippingEval = calculateShippingCents({
+    subtotalCents: subtotal,
+    baseFeeCents: coverage.feeCents,
+    cp: coverage.cp,
+    entidad: coverage.entidad,
+  });
   return {
     lines: priced,
     subtotalCents: subtotal,
-    shippingCents: coverage.feeCents,
-    totalCents: subtotal + coverage.feeCents,
+    baseShippingCents: coverage.feeCents,
+    shippingCents: shippingEval.shippingCents,
+    freeShippingApplied: shippingEval.freeShippingApplied,
+    freeShippingThresholdCents: FREE_SHIPPING_THRESHOLD_CENTS,
+    totalCents: subtotal + shippingEval.shippingCents,
     coverage,
   };
 }
@@ -307,12 +321,24 @@ export async function createOrder(input: {
       if (decision.kind !== "available") {
         throw new StoreError("La zona de envío ya no está disponible.", 409, { code: "coverage_changed" });
       }
-      const shipping = decision.feeCents;
+      const shippingEval = calculateShippingCents({
+        subtotalCents: subtotal,
+        baseFeeCents: decision.feeCents,
+        cp: decision.cp,
+        entidad: decision.entidad,
+      });
+      const shipping = shippingEval.shippingCents;
       const total = subtotal + shipping;
       if (total !== input.acceptedTotalCents || shipping !== input.acceptedShippingCents) {
         throw new StoreError("El total cambió. Revisa el nuevo importe antes de continuar.", 409, {
           code: "price_changed",
-          quote: { subtotalCents: subtotal, shippingCents: shipping, totalCents: total },
+          quote: {
+            subtotalCents: subtotal,
+            baseShippingCents: decision.feeCents,
+            shippingCents: shipping,
+            freeShippingApplied: shippingEval.freeShippingApplied,
+            totalCents: total,
+          },
         });
       }
 

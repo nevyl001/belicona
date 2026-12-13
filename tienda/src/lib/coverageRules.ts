@@ -1,7 +1,35 @@
 export const CP_RE = /^[0-9]{5}$/;
+export const FREE_SHIPPING_THRESHOLD_CENTS = 150000; // $1,500.00 MXN
 
 export const PENDING_FEE_MESSAGE = "Estamos por confirmar el costo de envío para tu zona";
 export const UNAVAILABLE_MESSAGE = "Todavía no contamos con envío a este código postal";
+
+export function isCdmxCoverage(cp: string, entidad?: string | null): boolean {
+  const cleanCp = normalizeCp(cp);
+  if (CP_RE.test(cleanCp)) {
+    const numeric = Number(cleanCp);
+    if (numeric >= 1000 && numeric <= 16999) return true;
+  }
+  if (entidad && canonicalEntidad(entidad) === "ciudad de mexico") {
+    return true;
+  }
+  return false;
+}
+
+export function calculateShippingCents(params: {
+  subtotalCents: number;
+  baseFeeCents: number;
+  cp: string;
+  entidad?: string | null;
+}): { shippingCents: number; freeShippingApplied: boolean } {
+  const qualifies =
+    params.subtotalCents >= FREE_SHIPPING_THRESHOLD_CENTS &&
+    isCdmxCoverage(params.cp, params.entidad);
+  return {
+    shippingCents: qualifies ? 0 : params.baseFeeCents,
+    freeShippingApplied: qualifies,
+  };
+}
 
 export function normalizeCp(value: unknown): string {
   if (typeof value !== "string" && typeof value !== "number") return String(value ?? "").trim();

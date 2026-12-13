@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FreeShippingBar } from "@/components/FreeShippingBar";
 import { StoreFooter } from "@/components/StoreFooter";
 import { StoreHeader } from "@/components/StoreHeader";
 import {
@@ -13,6 +14,10 @@ import {
   readCart,
   writeCart,
 } from "@/lib/cart";
+import {
+  calculateShippingCents,
+  isCdmxCoverage,
+} from "@/lib/coverageRules";
 import { formatMxn } from "@/lib/money";
 import {
   formatPresentationChip,
@@ -52,7 +57,9 @@ interface QuoteData {
     title: string;
   }>;
   subtotalCents: number;
+  baseShippingCents?: number;
   shippingCents: number;
+  freeShippingApplied?: boolean;
   totalCents: number;
   coverage: {
     cp: string;
@@ -68,6 +75,7 @@ interface ReceiptData {
   totalCents: number;
   subtotalCents: number;
   shippingCents: number;
+  freeShippingApplied: boolean;
   email: string;
   lines: QuoteData["lines"];
 }
@@ -289,18 +297,46 @@ export default function CarritoPage() {
   }, [cart, catalogMap]);
 
   const subtotalCents = quote ? quote.subtotalCents : localSubtotalCents;
-  const shippingCents =
-    quote
-      ? quote.shippingCents
-      : coverage.kind === "available" && typeof coverage.feeCents === "number"
-        ? coverage.feeCents
-        : null;
-  const totalCents =
-    quote
-      ? quote.totalCents
-      : shippingCents !== null
-        ? localSubtotalCents + shippingCents
-        : localSubtotalCents;
+
+  const fallbackShipping = useMemo(() => {
+    if (coverage.kind !== "available" || typeof coverage.feeCents !== "number" || !coverage.cp) {
+      return null;
+    }
+    return calculateShippingCents({
+      subtotalCents: localSubtotalCents,
+      baseFeeCents: coverage.feeCents,
+      cp: coverage.cp,
+      entidad: coverage.entidad,
+    });
+  }, [coverage, localSubtotalCents]);
+
+  const baseShippingCents =
+    quote?.baseShippingCents ??
+    (coverage.kind === "available" && typeof coverage.feeCents === "number"
+      ? coverage.feeCents
+      : null);
+
+  const shippingCents = quote
+    ? quote.shippingCents
+    : fallbackShipping
+      ? fallbackShipping.shippingCents
+      : null;
+
+  const freeShippingApplied = quote
+    ? Boolean(quote.freeShippingApplied)
+    : Boolean(fallbackShipping?.freeShippingApplied);
+
+  const totalCents = quote
+    ? quote.totalCents
+    : shippingCents !== null
+      ? localSubtotalCents + shippingCents
+      : localSubtotalCents;
+
+  const isOutsideCdmx = Boolean(
+    coverage.cp &&
+      (coverage.kind === "available" || coverage.kind === "pending_fee") &&
+      !isCdmxCoverage(coverage.cp, coverage.entidad)
+  );
 
   function ensureIdempotencyKey(): string {
     try {
@@ -417,6 +453,7 @@ export default function CarritoPage() {
         totalCents: currentQuote.totalCents,
         subtotalCents: currentQuote.subtotalCents,
         shippingCents: currentQuote.shippingCents,
+        freeShippingApplied: Boolean(currentQuote.freeShippingApplied),
         email: address.email,
         lines: currentQuote.lines,
       });
@@ -484,7 +521,9 @@ export default function CarritoPage() {
               </div>
               <div className="summary-row">
                 <span>Envío</span>
-                <span className="tnum">{formatMxn(receipt.shippingCents)}</span>
+                <span className="tnum">
+                  {receipt.freeShippingApplied ? "Envío GRATIS" : formatMxn(receipt.shippingCents)}
+                </span>
               </div>
               <div className="summary-total">
                 <span>Total a pagar</span>
@@ -509,7 +548,7 @@ export default function CarritoPage() {
                 Consultar con correo y folio
               </Link>
               <Link href="/" className="btn btn-ghost">
-                Volver al catálogo
+                Ver productos
               </Link>
             </div>
           </section>
@@ -538,9 +577,7 @@ export default function CarritoPage() {
         {/* Visual Stepper */}
         {cart.length > 0 && (
           <nav className="checkout-stepper" aria-label="Pasos de compra">
-            <span className={`step-chip ${cart.length > 0 ? "is-done" : "is-active"}`}>
-              1. Tu pedido
-            </span>
+            <span className="step-chip is-done">1. Tu pedido</span>
             <span className="step-arrow" aria-hidden="true">→</span>
             <span className={`step-chip ${cpValidated ? "is-done" : "is-active"}`}>
               2. Cobertura CP
@@ -564,7 +601,7 @@ export default function CarritoPage() {
             </p>
             <div>
               <Link href="/" className="btn btn-primary">
-                Ir al catálogo
+                Ver productos
               </Link>
             </div>
           </div>
@@ -669,6 +706,13 @@ export default function CarritoPage() {
                     );
                   })}
                 </div>
+
+                <div style={{ marginTop: 14 }}>
+                  <FreeShippingBar
+                    subtotalCents={subtotalCents}
+                    isOutsideCdmx={isOutsideCdmx}
+                  />
+                </div>
               </section>
 
               {/* STEP 2: CP COVERAGE */}
@@ -721,7 +765,11 @@ export default function CarritoPage() {
                         <strong>{coverage.message}</strong>
                         <div style={{ marginTop: 4, fontSize: "0.86rem" }}>
                           CP {coverage.cp} · {coverage.zone || `${coverage.municipio}, ${coverage.entidad}`} · Envío:{" "}
-                          <strong className="tnum">{formatMxn(coverage.feeCents || 0)}</strong>
+                          <strong className="tnum">
+                            {freeShippingApplied
+                              ? "GRATIS ($0.00)"
+                              : formatMxn(shippingCents ?? coverage.feeCents ?? 0)}
+                          </strong>
                         </div>
                       </div>
                     </div>
@@ -924,7 +972,20 @@ export default function CarritoPage() {
                 <div className="summary-row">
                   <span>Envío {coverage.cp ? `(CP ${coverage.cp})` : ""}</span>
                   <span className="tnum">
-                    {shippingCents !== null ? formatMxn(shippingCents) : "Por confirmar"}
+                    {shippingCents !== null ? (
+                      freeShippingApplied ? (
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                          {baseShippingCents && baseShippingCents > 0 ? (
+                            <s className="muted">{formatMxn(baseShippingCents)}</s>
+                          ) : null}
+                          <span className="badge ok">Envío GRATIS</span>
+                        </span>
+                      ) : (
+                        formatMxn(shippingCents)
+                      )
+                    ) : (
+                      "Por confirmar"
+                    )}
                   </span>
                 </div>
 

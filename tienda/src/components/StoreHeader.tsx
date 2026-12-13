@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { MouseEvent, useEffect, useRef, useState } from "react";
 import { CART_UPDATED_EVENT, countCartItems, readCart } from "@/lib/cart";
+
+export const OPEN_PRODUCTS_EVENT = "belicona:open-products";
 
 export function StoreHeader({ cartPulseKey = 0 }: { cartPulseKey?: number }) {
   const pathname = usePathname();
@@ -37,8 +39,16 @@ export function StoreHeader({ cartPulseKey = 0 }: { cartPulseKey?: number }) {
     return () => window.clearTimeout(id);
   }, [cartPulseKey]);
 
+  const isHome = pathname === "/";
   const isTrack = pathname?.startsWith("/seguir") || pathname?.startsWith("/pedido");
   const isCart = pathname?.startsWith("/carrito");
+
+  function handleProductsClick(event: MouseEvent<HTMLAnchorElement>) {
+    if (isHome) {
+      event.preventDefault();
+      window.dispatchEvent(new CustomEvent(OPEN_PRODUCTS_EVENT));
+    }
+  }
 
   return (
     <header className="store-header">
@@ -52,6 +62,14 @@ export function StoreHeader({ cartPulseKey = 0 }: { cartPulseKey?: number }) {
         </Link>
 
         <nav className="store-nav" aria-label="Navegación principal">
+          <Link
+            href="/?productos=1"
+            onClick={handleProductsClick}
+            className={`store-nav-link ${isHome ? "is-active" : ""}`}
+          >
+            Productos
+          </Link>
+
           <Link
             href="/seguir"
             className={`store-nav-link ${isTrack ? "is-active" : ""}`}
