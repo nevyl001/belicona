@@ -81,7 +81,7 @@ export function OrderStatus({
             onChange={(event) => setFile(event.target.files?.[0] || null)}
           />
           <button className="btn" onClick={() => file && void onUpload(file)}>
-            Subir comprobante de pago
+            Subir comprobante
           </button>
         </div>
       ) : null}
