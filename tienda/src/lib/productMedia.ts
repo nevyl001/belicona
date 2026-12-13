@@ -25,6 +25,7 @@ export interface FormattedPresentation {
 export interface CommercialCopy {
   title: string;
   description: string;
+  notes: string[];
 }
 
 function normalize(value: string): string {
@@ -32,6 +33,17 @@ function normalize(value: string): string {
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
+}
+
+export function slugForArticle(name: string, id?: string): string {
+  const norm = normalize(name);
+  if (norm.includes("maracuy")) return "maracuya";
+  if (norm.includes("pepino")) return "pepino-limon";
+  if (norm.includes("cantarito")) return "cantarito";
+  if (norm.includes("pina") || norm.includes("coco")) return "pina-coco";
+  if (norm.includes("mixt")) return "pack-mixto";
+  const base = norm.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return base || id || "producto";
 }
 
 export function resolveCommercialCopy(name: string, description: string | null | undefined): CommercialCopy {
@@ -46,8 +58,14 @@ export function resolveCommercialCopy(name: string, description: string | null |
     title = cleaned.toLowerCase().startsWith("belicona")
       ? cleaned
       : `Belicona ${cleaned || "Maracuyá"}`;
-  } else if (normName === "maracuya") {
-    title = "Belicona Maracuyá";
+  } else if (
+    !normName.startsWith("belicona") &&
+    (normName.includes("maracuy") ||
+      normName.includes("pepino") ||
+      normName.includes("cantarito") ||
+      normName.includes("pina"))
+  ) {
+    title = `Belicona ${rawName}`;
   }
 
   let nextDesc = rawDesc;
@@ -57,17 +75,31 @@ export function resolveCommercialCopy(name: string, description: string | null |
         "Destilado 100% de agave azul infusionado con pulpa natural de maracuyá. Cítrica, intensa y lista para tomar bien fría.";
     } else if (normName.includes("pepino") || normName.includes("limon")) {
       nextDesc =
-        "Destilado 100% de agave azul con pepino fresco y un toque ácido de limón natural. Refrescante de principio a fin.";
+        "Destilado 100% de agave azul con pepino fresco y limón natural. Refrescante, herbal y ligera desde el primer sorbo.";
     } else if (normName.includes("cantarito")) {
       nextDesc =
-        "Destilado 100% de agave azul con mezcla cítrica tradicional de toronja, naranja y limón natural. Sírvela bien fría.";
+        "Inspirado en la tradición mexicana con pulpa de toronja, naranja y limón natural sobre destilado 100% de agave azul.";
+    } else if (normName.includes("pina") || normName.includes("coco")) {
+      nextDesc =
+        "Edición limitada tropical con mezcla de piña madura y crema suave de coco balanceada con destilado 100% de agave azul.";
     } else {
       nextDesc =
         "Bebida preparada con destilado 100% de agave azul y pulpa natural. 5.0% Alc. Vol., lista para disfrutar bien fría.";
     }
   }
 
-  return { title, description: nextDesc };
+  let notes = ["Sírvela bien fría", "Fruta natural", "Envío a domicilio"];
+  if (normName.includes("maracuy")) {
+    notes = ["Maracuyá natural", "Cítrica intensa", "5.0% Alc. Vol."];
+  } else if (normName.includes("pepino")) {
+    notes = ["Pepino y limón", "Frescura ligera", "5.0% Alc. Vol."];
+  } else if (normName.includes("cantarito")) {
+    notes = ["Cítricos mexicanos", "Receta clásica", "5.0% Alc. Vol."];
+  } else if (normName.includes("pina") || normName.includes("coco")) {
+    notes = ["Edición limitada", "Piña y coco", "5.0% Alc. Vol."];
+  }
+
+  return { title, description: nextDesc, notes };
 }
 
 export function resolveFlavorTheme(name: string): FlavorTheme {
@@ -78,34 +110,34 @@ export function resolveFlavorTheme(name: string): FlavorTheme {
       label: "Maracuyá",
       accentHex: "#D4AF37",
       auraBg:
-        "radial-gradient(circle at 50% 45%, rgba(212, 175, 55, 0.16) 0%, rgba(225, 29, 72, 0.08) 46%, rgba(8, 8, 10, 0) 76%)",
-      auraEdge: "rgba(212, 175, 55, 0.28)",
-      badgeBg: "rgba(212, 175, 55, 0.12)",
-      badgeBorder: "rgba(212, 175, 55, 0.34)",
+        "radial-gradient(circle at 50% 45%, rgba(212, 175, 55, 0.22) 0%, rgba(225, 29, 72, 0.08) 46%, rgba(8, 8, 10, 0) 76%)",
+      auraEdge: "rgba(212, 175, 55, 0.34)",
+      badgeBg: "rgba(212, 175, 55, 0.14)",
+      badgeBorder: "rgba(212, 175, 55, 0.36)",
     };
   }
   if (norm.includes("pepino") || norm.includes("limon")) {
     return {
       id: "pepino-limon",
       label: "Pepino-Limón",
-      accentHex: "#49c46c",
+      accentHex: "#34D399",
       auraBg:
-        "radial-gradient(circle at 50% 45%, rgba(73, 196, 108, 0.18) 0%, rgba(212, 175, 55, 0.06) 46%, rgba(8, 8, 10, 0) 76%)",
-      auraEdge: "rgba(73, 196, 108, 0.30)",
-      badgeBg: "rgba(73, 196, 108, 0.12)",
-      badgeBorder: "rgba(73, 196, 108, 0.32)",
+        "radial-gradient(circle at 50% 45%, rgba(52, 211, 153, 0.22) 0%, rgba(16, 185, 129, 0.08) 46%, rgba(8, 8, 10, 0) 76%)",
+      auraEdge: "rgba(52, 211, 153, 0.34)",
+      badgeBg: "rgba(52, 211, 153, 0.14)",
+      badgeBorder: "rgba(52, 211, 153, 0.36)",
     };
   }
   if (norm.includes("cantarito")) {
     return {
       id: "cantarito",
       label: "Cantarito",
-      accentHex: "#f05a47",
+      accentHex: "#F43F5E",
       auraBg:
-        "radial-gradient(circle at 50% 45%, rgba(240, 90, 71, 0.2) 0%, rgba(212, 175, 55, 0.08) 46%, rgba(8, 8, 10, 0) 76%)",
-      auraEdge: "rgba(240, 90, 71, 0.32)",
-      badgeBg: "rgba(240, 90, 71, 0.12)",
-      badgeBorder: "rgba(240, 90, 71, 0.34)",
+        "radial-gradient(circle at 50% 45%, rgba(244, 63, 94, 0.24) 0%, rgba(212, 175, 55, 0.09) 46%, rgba(8, 8, 10, 0) 76%)",
+      auraEdge: "rgba(244, 63, 94, 0.34)",
+      badgeBg: "rgba(244, 63, 94, 0.14)",
+      badgeBorder: "rgba(244, 63, 94, 0.36)",
     };
   }
   if (norm.includes("pina") || norm.includes("coco")) {
@@ -114,22 +146,10 @@ export function resolveFlavorTheme(name: string): FlavorTheme {
       label: "Piña-Coco",
       accentHex: "#EAB308",
       auraBg:
-        "radial-gradient(circle at 50% 45%, rgba(234, 179, 8, 0.18) 0%, rgba(196, 146, 38, 0.08) 46%, rgba(8, 8, 10, 0) 76%)",
-      auraEdge: "rgba(234, 179, 8, 0.30)",
-      badgeBg: "rgba(234, 179, 8, 0.12)",
-      badgeBorder: "rgba(234, 179, 8, 0.32)",
-    };
-  }
-  if (norm.includes("mixt") || norm.includes("variedad")) {
-    return {
-      id: "mixto",
-      label: "Edición Mixta",
-      accentHex: "#E11D48",
-      auraBg:
-        "radial-gradient(circle at 50% 45%, rgba(225, 29, 72, 0.18) 0%, rgba(212, 175, 55, 0.08) 48%, rgba(8, 8, 10, 0) 76%)",
-      auraEdge: "rgba(225, 29, 72, 0.32)",
-      badgeBg: "rgba(225, 29, 72, 0.12)",
-      badgeBorder: "rgba(225, 29, 72, 0.34)",
+        "radial-gradient(circle at 50% 45%, rgba(234, 179, 8, 0.2) 0%, rgba(52, 211, 153, 0.08) 46%, rgba(8, 8, 10, 0) 76%)",
+      auraEdge: "rgba(234, 179, 8, 0.32)",
+      badgeBg: "rgba(234, 179, 8, 0.14)",
+      badgeBorder: "rgba(234, 179, 8, 0.34)",
     };
   }
   return {
@@ -137,7 +157,7 @@ export function resolveFlavorTheme(name: string): FlavorTheme {
     label: "Belicona",
     accentHex: "#D4AF37",
     auraBg:
-      "radial-gradient(circle at 50% 45%, rgba(212, 175, 55, 0.14) 0%, rgba(8, 8, 10, 0) 75%)",
+      "radial-gradient(circle at 50% 45%, rgba(212, 175, 55, 0.16) 0%, rgba(8, 8, 10, 0) 75%)",
     auraEdge: "rgba(212, 175, 55, 0.28)",
     badgeBg: "rgba(212, 175, 55, 0.12)",
     badgeBorder: "rgba(212, 175, 55, 0.30)",
@@ -188,6 +208,14 @@ export function resolveProductMedia(
       missingIndividualNote: null,
     };
   }
+  if (norm.includes("pina") || norm.includes("coco")) {
+    return {
+      primaryUrl: "/productos/pina-coco.png",
+      secondaryEditorialUrl: "/productos/sabores.webp",
+      isIndividualCanPhoto: true,
+      missingIndividualNote: null,
+    };
+  }
   if (norm.includes("mixt")) {
     return {
       primaryUrl: "/productos/pack-6.png",
@@ -201,8 +229,7 @@ export function resolveProductMedia(
     primaryUrl: raw || "/productos/sabores.webp",
     secondaryEditorialUrl: null,
     isIndividualCanPhoto: false,
-    missingIndividualNote:
-      "Mostrando composición Sabores refrescantes; falta fotografía individual para este sabor.",
+    missingIndividualNote: null,
   };
 }
 

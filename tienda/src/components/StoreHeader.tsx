@@ -2,30 +2,46 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MouseEvent, useEffect, useRef, useState } from "react";
-import { CART_UPDATED_EVENT, countCartItems, readCart } from "@/lib/cart";
-
-export const OPEN_PRODUCTS_EVENT = "belicona:open-products";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CART_UPDATED_EVENT, CartLine, countCartItems, readCart } from "@/lib/cart";
+import { formatMxn } from "@/lib/money";
 
 export function StoreHeader({ cartPulseKey = 0 }: { cartPulseKey?: number }) {
   const pathname = usePathname();
-  const [count, setCount] = useState(0);
+  const [lines, setLines] = useState<CartLine[]>([]);
+  const [priceMap, setPriceMap] = useState<Record<string, number>>({});
   const [pulsing, setPulsing] = useState(false);
   const prevCountRef = useRef(0);
 
   useEffect(() => {
     const sync = () => {
-      const next = countCartItems(readCart());
+      const current = readCart();
+      const next = countCartItems(current);
       if (next > prevCountRef.current && prevCountRef.current >= 0) {
         setPulsing(true);
         window.setTimeout(() => setPulsing(false), 260);
       }
       prevCountRef.current = next;
-      setCount(next);
+      setLines(current);
     };
     sync();
     window.addEventListener("storage", sync);
     window.addEventListener(CART_UPDATED_EVENT, sync);
+
+    fetch("/api/catalog", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data?.articles) return;
+        const map: Record<string, number> = {};
+        for (const art of data.articles) {
+          for (const pres of art.presentations || []) {
+            map[pres.id] = pres.priceCents;
+          }
+        }
+        setPriceMap(map);
+      })
+      .catch(() => undefined);
+
     return () => {
       window.removeEventListener("storage", sync);
       window.removeEventListener(CART_UPDATED_EVENT, sync);
@@ -39,21 +55,24 @@ export function StoreHeader({ cartPulseKey = 0 }: { cartPulseKey?: number }) {
     return () => window.clearTimeout(id);
   }, [cartPulseKey]);
 
-  const isHome = pathname === "/";
+  const count = countCartItems(lines);
+  const subtotalCents = useMemo(
+    () =>
+      lines.reduce(
+        (sum, line) => sum + (priceMap[line.presentationId] ?? 0) * line.quantity,
+        0
+      ),
+    [lines, priceMap]
+  );
+
+  const isProductsActive = pathname === "/" || pathname?.startsWith("/producto");
   const isTrack = pathname?.startsWith("/seguir") || pathname?.startsWith("/pedido");
   const isCart = pathname?.startsWith("/carrito");
-
-  function handleProductsClick(event: MouseEvent<HTMLAnchorElement>) {
-    if (isHome) {
-      event.preventDefault();
-      window.dispatchEvent(new CustomEvent(OPEN_PRODUCTS_EVENT));
-    }
-  }
 
   return (
     <header className="store-header">
       <div className="store-header-inner">
-        <Link href="/" className="store-brand" aria-label="Belicona Tienda Oficial — Ir a la tienda">
+        <Link href="/" className="store-brand" aria-label="Belicona Tienda Oficial — Inicio">
           <img
             src="/brand/logo-belicona.webp"
             alt="Belicona"
@@ -65,9 +84,8 @@ export function StoreHeader({ cartPulseKey = 0 }: { cartPulseKey?: number }) {
 
         <nav className="store-nav" aria-label="Navegación principal">
           <Link
-            href="/?productos=1"
-            onClick={handleProductsClick}
-            className={`store-nav-link ${isHome ? "is-active" : ""}`}
+            href="/"
+            className={`store-nav-link ${isProductsActive ? "is-active" : ""}`}
           >
             Productos
           </Link>
@@ -119,6 +137,9 @@ export function StoreHeader({ cartPulseKey = 0 }: { cartPulseKey?: number }) {
             >
               {count}
             </span>
+            {count > 0 && subtotalCents > 0 && (
+              <span className="cart-nav-subtotal tnum">{formatMxn(subtotalCents)}</span>
+            )}
           </Link>
         </nav>
       </div>

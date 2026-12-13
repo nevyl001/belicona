@@ -98,7 +98,7 @@ textarea {
 ========================================================= */
 
 .store-shell {
-  width: min(1240px, 100%);
+  width: min(1280px, 100%);
   margin: 0 auto;
   padding: clamp(18px, 3vw, 34px) clamp(16px, 3.2vw, 32px) clamp(44px, 5.5vw, 76px);
   flex: 1 0 auto;
@@ -232,6 +232,14 @@ textarea {
 
 .cart-count-pill.is-pulsing {
   transform: scale(1.24);
+}
+
+.cart-nav-subtotal {
+  padding-left: 6px;
+  border-left: 1px solid var(--border-strong);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--gold);
 }
 
 .store-footer {
@@ -670,6 +678,10 @@ textarea {
   height: 100%;
   object-fit: cover;
   animation: photoCrossFade 280ms var(--ease-ui) both;
+}
+
+.product-stage-img.is-zoom-can {
+  transform: scale(1.24);
 }
 
 .stage-glass-top {
@@ -1759,7 +1771,8 @@ textarea {
     white-space: nowrap;
   }
 
-  .store-nav-link svg {
+  .store-nav-link svg,
+  .cart-nav-subtotal {
     display: none;
   }
 
@@ -1818,5 +1831,390 @@ textarea {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* =========================================================
+   INTRO SPLASH (ABELITO REVEAL)
+========================================================= */
+
+@keyframes introEmblemIn {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.intro-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: #070709;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 620ms var(--ease-ui), opacity 520ms ease-out;
+}
+
+.intro-curtain.is-lifting {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.intro-aura {
+  position: absolute;
+  width: min(560px, 92vw);
+  height: min(560px, 92vw);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(212, 175, 55, 0.24) 0%,
+    rgba(225, 29, 72, 0.16) 40%,
+    rgba(7, 7, 9, 0) 72%
+  );
+  pointer-events: none;
+}
+
+.intro-center {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  padding: 24px;
+  animation: introEmblemIn 850ms var(--ease-ui) both;
+}
+
+.intro-emblem {
+  width: min(260px, 60vw);
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 18px 42px rgba(0, 0, 0, 0.72));
+}
+
+.intro-tagline {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(247, 245, 239, 0.78);
+  text-align: center;
+}
+
+.intro-skip {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* =========================================================
+   HOME HERO + PRODUCT GRID (ALL FLAVORS FRONT & CENTER)
+========================================================= */
+
+.brand-hero {
+  position: relative;
+  border-radius: 24px;
+  border: 1px solid var(--border);
+  background: #0d0d11;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  align-items: center;
+  min-height: 290px;
+  margin-bottom: clamp(26px, 4vw, 40px);
+}
+
+.brand-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 60% 80% at 78% 50%,
+    rgba(212, 175, 55, 0.16),
+    rgba(225, 29, 72, 0.08) 45%,
+    transparent 75%
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+.brand-hero-copy {
+  position: relative;
+  z-index: 2;
+  padding: clamp(22px, 3.6vw, 42px);
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+
+.brand-hero-title {
+  margin: 0;
+  font-size: clamp(1.65rem, 3.3vw, 2.55rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+}
+
+.brand-hero-sub {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 0.96rem;
+  max-width: 48ch;
+  line-height: 1.55;
+}
+
+.brand-hero-ship-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-border);
+  background: rgba(212, 175, 55, 0.12);
+  color: #f4df9b;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.brand-hero-media {
+  position: relative;
+  height: 100%;
+  min-height: 290px;
+  overflow: hidden;
+}
+
+.brand-hero-img {
+  width: 100%;
+  height: 100%;
+  max-height: 360px;
+  object-fit: cover;
+  object-position: center 22%;
+  display: block;
+}
+
+.brand-hero-media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #0d0d11 0%, rgba(13, 13, 17, 0.25) 28%, rgba(13, 13, 17, 0.05) 100%);
+  pointer-events: none;
+}
+
+.storefront-grid-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.storefront-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(16px, 2.2vw, 24px);
+}
+
+.pcard {
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  overflow: hidden;
+  transition:
+    transform 200ms var(--ease-ui),
+    border-color 200ms ease-out,
+    box-shadow 220ms ease-out;
+}
+
+.pcard:hover {
+  transform: translateY(-3px);
+  border-color: var(--border-strong);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+}
+
+.pcard-media-link {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 5;
+  width: 100%;
+  overflow: hidden;
+  background: #0a0a0d;
+}
+
+.pcard-aura {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  mix-blend-mode: screen;
+  opacity: 0.48;
+  pointer-events: none;
+}
+
+.pcard-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 320ms var(--ease-ui);
+}
+
+.pcard-img.is-zoom-can {
+  transform: scale(1.26);
+}
+
+.pcard:hover .pcard-img {
+  transform: scale(1.03);
+}
+
+.pcard:hover .pcard-img.is-zoom-can {
+  transform: scale(1.3);
+}
+
+.pcard-pills {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pcard-body {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1 1 auto;
+}
+
+.pcard-title {
+  margin: 0;
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: 1.32rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--text);
+}
+
+.pcard-title:hover {
+  color: #fff;
+}
+
+.pcard-desc {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.pcard-price-block {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pcard-price-main {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: 1.15rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.pcard-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+/* Breadcrumb + Other flavors strip on Product Detail */
+.breadcrumb-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.breadcrumb-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-soft);
+  transition: border-color 160ms ease-out, color 160ms ease-out, background-color 160ms ease-out;
+}
+
+.breadcrumb-back:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.other-flavors-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 1020px) {
+  .storefront-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 780px) {
+  .brand-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .brand-hero-media {
+    order: -1;
+    min-height: 220px;
+    max-height: 250px;
+  }
+
+  .brand-hero-media::after {
+    background: linear-gradient(0deg, #0d0d11 0%, rgba(13, 13, 17, 0.15) 45%, transparent 100%);
+  }
+}
+
+@media (max-width: 640px) {
+  .storefront-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pcard-actions {
+    grid-template-columns: 1fr;
   }
 }
