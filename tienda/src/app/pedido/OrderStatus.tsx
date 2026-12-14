@@ -15,6 +15,8 @@ export interface PublicOrderData {
   carrier: string | null;
   trackingRef: string | null;
   customerName: string;
+  createdAt?: string | null;
+  deliveryZone?: string | null;
   lines: Array<{
     title?: string;
     presentation_name?: string;
@@ -23,7 +25,7 @@ export interface PublicOrderData {
     line_total_cents?: number;
   }>;
   proofs: Array<{ id: string; filename?: string; mime?: string; createdAt?: string; created_at?: string }>;
-  paidMessage: string;
+  paidMessage: string | null;
 }
 
 function paymentStatusMeta(status: string): { label: string; tone: "ok" | "warn" | "err" | "accent" } {
@@ -117,6 +119,60 @@ export function OrderStatus({
     order.paymentStatus !== "pagado" &&
     order.paymentStatus !== "cancelado";
 
+  const isPaid = order.paymentStatus === "pagado";
+  const isShipped = order.fulfillmentStatus === "enviado";
+  const isCancelled = order.paymentStatus === "cancelado" || order.fulfillmentStatus === "cancelado";
+
+  const formattedDate = order.createdAt
+    ? new Date(order.createdAt).toLocaleDateString("es-MX", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : null;
+
+  const timelineSteps = [
+    {
+      title: "Orden registrada",
+      desc: `Folio ${order.folio}`,
+      state: isCancelled ? "muted" : "done",
+    },
+    {
+      title: isPaid ? "Pago confirmado" : payMeta.label,
+      desc:
+        order.paymentStatus === "pendiente_enlace"
+          ? "Estamos preparando tu enlace de pago con Clip."
+          : order.paymentStatus === "pendiente_pago"
+            ? "Enlace de Clip listo. Completa el pago y adjunta tu comprobante."
+            : order.paymentStatus === "en_revision"
+              ? "Comprobante recibido. Validando abono."
+              : order.paymentStatus === "pagado"
+                ? order.paidMessage || "Pago verificado correctamente."
+                : order.paymentStatus === "requiere_revision"
+                  ? "Necesitamos un comprobante legible para validar tu pago."
+                  : "Pedido cancelado.",
+      state: isCancelled ? "muted" : isPaid ? "done" : "active",
+    },
+    {
+      title: isShipped ? "Empacado y despachado" : "Preparación de despacho",
+      desc: isShipped
+        ? "Tu pedido salió de nuestro centro de despacho."
+        : isPaid
+          ? "Preparando tu paquete para entrega en horario hábil."
+          : "Se prepara en cuanto quede confirmado tu pago.",
+      state: isCancelled ? "muted" : isShipped ? "done" : isPaid ? "active" : "pending",
+    },
+    {
+      title: isShipped ? "En ruta / Entregado" : "Entrega",
+      desc: isShipped
+        ? order.carrier
+          ? `Enviado con ${order.carrier}.`
+          : "En camino a tu domicilio."
+        : "Te compartiremos la guía en cuanto salga tu envío.",
+      state: isCancelled ? "muted" : isShipped ? "done" : "pending",
+    },
+  ];
+
   async function handleCopyFolio() {
     const ok = await copyToClipboard(order.folio);
     if (ok) {
@@ -168,117 +224,53 @@ export function OrderStatus({
   }
 
   return (
-    <section className="card stage-enter" style={{ display: "grid", gap: 18 }} aria-label="Estado del pedido">
-      <div className="receipt-folio-box">
-        <div>
-          <div className="eyebrow">Pedido para {order.customerName}</div>
-          <div className="receipt-folio">{order.folio}</div>
+    <section className="card order-pass-card stage-enter" aria-label="Estado del pedido">
+      {/* Digital Delivery Pass Header */}
+      <div className="order-pass-head">
+        <div style={{ minWidth: 0 }}>
+          <div className="order-pass-meta-line">
+            <span className="eyebrow">Pase de entrega · {order.customerName}</span>
+            {formattedDate && <span className="order-pass-date">{formattedDate}</span>}
+          </div>
+          <div className="order-pass-folio tnum">{order.folio}</div>
+          <div className="order-pass-badges">
+            <span className={`badge ${payMeta.tone}`}>{payMeta.label}</span>
+            <span className={`badge ${shipMeta.tone}`}>{shipMeta.label}</span>
+          </div>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+
+        <div className="order-pass-right">
+          <div className="order-pass-total tnum">{formatMxn(order.totalCents)}</div>
           <button type="button" className="btn btn-secondary btn-sm" onClick={handleCopyFolio}>
             {copiedFolio ? "✓ Folio copiado" : "Copiar número de orden"}
           </button>
-          <span className="tnum" style={{ fontWeight: 800, fontSize: "1.2rem" }}>
-            {formatMxn(order.totalCents)}
-          </span>
         </div>
       </div>
 
-      {/* Separated Payment and Shipping cards */}
-      <div className="order-status-grid">
-        <div className="card-subtle" style={{ display: "grid", gap: 8 }}>
-          <div className="eyebrow">Estado de pago</div>
-          <div>
-            <span className={`badge ${payMeta.tone}`}>{payMeta.label}</span>
-          </div>
-          <p className="field-hint" style={{ margin: 0 }}>
-            {order.paymentStatus === "pendiente_enlace" &&
-              "Nuestro equipo está generando tu enlace de pago Clip."}
-            {order.paymentStatus === "pendiente_pago" &&
-              "Enlace Clip disponible. Completa el pago y adjunta tu comprobante."}
-            {order.paymentStatus === "en_revision" &&
-              "Ya recibimos tu comprobante. Estamos validando el abono."}
-            {order.paymentStatus === "pagado" &&
-              "Pago verificado correctamente."}
-            {order.paymentStatus === "requiere_revision" &&
-              "Necesitamos un comprobante legible para validar tu pago."}
-            {order.paymentStatus === "cancelado" &&
-              "Este pedido fue cancelado."}
-          </p>
-        </div>
-
-        <div className="card-subtle" style={{ display: "grid", gap: 8 }}>
-          <div className="eyebrow">Estado de envío</div>
-          <div>
-            <span className={`badge ${shipMeta.tone}`}>{shipMeta.label}</span>
-          </div>
-          <p className="field-hint" style={{ margin: 0 }}>
-            {order.fulfillmentStatus === "enviado"
-              ? "Tu paquete ya fue enviado."
-              : order.fulfillmentStatus === "por_preparar"
-                ? "Pago confirmado. Preparando despacho en horario hábil."
-                : order.fulfillmentStatus === "cancelado"
-                  ? "No se realizará envío."
-                  : "El despacho inicia una vez confirmado tu pago."}
-          </p>
-        </div>
-      </div>
-
-      {/* Contextual next action */}
-      {order.paymentStatus === "pendiente_enlace" && (
-        <div className="status-banner warn" role="status">
-          <div>
-            <strong>Preparando tu enlace de pago</strong>
-            <div style={{ marginTop: 4 }}>
-              En breve estará listo tu enlace de Clip para este pedido ({formatMxn(order.totalCents)}). Te avisaremos al correo registrado y podrás pagarlo desde aquí.
-            </div>
-          </div>
-        </div>
-      )}
-
-      {order.paymentStatus === "en_revision" && (
-        <div className="status-banner warn" role="status">
-          <div>
-            <strong>Comprobante en revisión</strong>
-            <div style={{ marginTop: 4 }}>
-              Confirmamos la recepción de tu archivo. Aún no aparece como Pago confirmado porque nuestro equipo lo está validando.
-            </div>
-          </div>
-        </div>
-      )}
-
-      {order.paymentStatus === "pagado" && (
-        <div className="status-banner ok" role="status">
-          <div>
-            <strong>Pago confirmado</strong>
-            <div style={{ marginTop: 4 }}>
-              {order.paidMessage || "Confirmamos tu pago y preparamos tu pedido para envío."}
-            </div>
-          </div>
-        </div>
-      )}
-
+      {/* Prominent Clip Payment Card when Pending Payment */}
       {canPay && order.clipUrl && (
-        <div className="card-subtle" style={{ display: "grid", gap: 16 }}>
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+        <div className="order-clip-highlight">
+          <div className="order-clip-top">
             <div>
-              <div className="eyebrow">Acción de pago</div>
-              <div style={{ fontWeight: 700, fontSize: "1.05rem", marginTop: 4 }}>
-                Pagar {formatMxn(order.totalCents)} con Clip
+              <div className="eyebrow">Pago pendiente</div>
+              <div style={{ fontWeight: 700, fontSize: "1.02rem", marginTop: 3 }}>
+                Completa tu pago de {formatMxn(order.totalCents)} con Clip
               </div>
-              <div className="field-hint">Se abrirá la pasarela oficial de Clip en una nueva pestaña.</div>
+              <div className="field-hint">
+                Enlace encriptado vía Clip. Se abrirá en una nueva pestaña.
+              </div>
             </div>
             <a
               href={order.clipUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn btn-primary"
+              className="btn btn-primary order-clip-cta"
             >
               Pagar con Clip · {formatMxn(order.totalCents)} ↗
             </a>
           </div>
 
-          <form onSubmit={handleUpload} style={{ display: "grid", gap: 10, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
+          <form onSubmit={handleUpload} className="order-proof-form">
             <label className="field">
               <span className="field-label">Adjunta tu comprobante (JPG, PNG, WebP o PDF · máx. 10 MB)</span>
               <input
@@ -315,7 +307,7 @@ export function OrderStatus({
             )}
 
             <div>
-              <button type="submit" className="btn btn-secondary" disabled={uploading || !file}>
+              <button type="submit" className="btn btn-secondary btn-sm" disabled={uploading || !file}>
                 {uploading ? `Enviando (${progress}%)…` : "Enviar comprobante"}
               </button>
             </div>
@@ -323,29 +315,43 @@ export function OrderStatus({
         </div>
       )}
 
-      {/* Shipping / Tracking details when dispatched or carrier exists */}
-      {(order.fulfillmentStatus === "enviado" || order.carrier || order.trackingRef) && (
-        <div className="card-subtle" style={{ display: "grid", gap: 10 }}>
-          <div className="eyebrow">Datos de mensajería y guía</div>
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-            <div>
-              {order.carrier && (
-                <div>
-                  Mensajería: <strong>{order.carrier}</strong>
-                </div>
-              )}
-              {order.trackingRef && (
-                <div className="tnum" style={{ marginTop: 2 }}>
-                  Guía: <strong>{order.trackingRef}</strong>
-                </div>
-              )}
+      {/* Refined Vertical Timeline with Illuminated Nodes */}
+      <div className="order-vtimeline" aria-label="Progreso del pedido">
+        {timelineSteps.map((step, idx) => (
+          <div key={step.title} className={`order-vnode is-${step.state}`}>
+            <div className="order-vrail" aria-hidden="true">
+              <span className="order-vdot" />
+              {idx < timelineSteps.length - 1 && <span className="order-vline" />}
             </div>
+            <div className="order-vcontent">
+              <div className="order-vtitle">{step.title}</div>
+              <div className="order-vdesc">{step.desc}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Carrier & 1-Tap Copy Tracking Guide */}
+      {(order.fulfillmentStatus === "enviado" || order.carrier || order.trackingRef) && (
+        <div className="card-subtle order-guide-box">
+          <div style={{ minWidth: 0 }}>
+            <div className="eyebrow">Mensajería y guía de rastreo</div>
+            {order.carrier && (
+              <div style={{ marginTop: 4, fontSize: "0.92rem" }}>
+                Paquetería: <strong>{order.carrier}</strong>
+              </div>
+            )}
             {order.trackingRef && (
-              <button type="button" className="btn btn-secondary btn-sm" onClick={handleCopyGuide}>
-                {copiedGuide ? "✓ Guía copiada" : "Copiar guía"}
-              </button>
+              <div className="tnum" style={{ marginTop: 2, fontSize: "0.92rem" }}>
+                Guía: <strong className="order-guide-code">{order.trackingRef}</strong>
+              </div>
             )}
           </div>
+          {order.trackingRef && (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={handleCopyGuide}>
+              {copiedGuide ? "✓ Guía copiada" : "Copiar guía"}
+            </button>
+          )}
         </div>
       )}
 
@@ -366,9 +372,14 @@ export function OrderStatus({
         </div>
       )}
 
-      {/* Items breakdown */}
+      {/* Compact Products & Destination Summary */}
       <div className="card-subtle" style={{ display: "grid", gap: 8 }}>
-        <div className="eyebrow">Artículos del pedido</div>
+        <div className="eyebrow">Resumen del pedido</div>
+        {order.deliveryZone && (
+          <div className="order-zone-line">
+            <span className="muted">Destino:</span> <span>{order.deliveryZone}</span>
+          </div>
+        )}
         {order.lines.map((line, i) => {
           const title = line.presentation_name || line.title || "Producto Belicona";
           const lineTotal = Number(line.line_total_cents ?? line.lineTotalCents ?? 0);
@@ -387,7 +398,9 @@ export function OrderStatus({
         </div>
         <div className="summary-row">
           <span>Envío</span>
-          <span className="tnum">{formatMxn(order.shippingCents)}</span>
+          <span className="tnum">
+            {order.shippingCents === 0 ? "Envío GRATIS" : formatMxn(order.shippingCents)}
+          </span>
         </div>
         <div className="summary-total">
           <span>Total</span>

@@ -31,9 +31,14 @@ export async function POST(request: Request) {
     tracking_ref: string | null;
     customer_name: string;
     customer_email: string;
+    created_at: string;
+    colonia: string;
+    cp: string;
+    municipio: string;
+    entidad: string;
   }>(
     `SELECT id, folio, payment_status, fulfillment_status, total_cents, subtotal_cents, shipping_cents,
-            clip_url, carrier, tracking_ref, customer_name, customer_email
+            clip_url, carrier, tracking_ref, customer_name, customer_email, created_at, colonia, cp, municipio, entidad
      FROM orders WHERE folio = $1`,
     [folio]
   );
