@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useMemo, useState } from "react";
-import { FreeShippingBar } from "@/components/FreeShippingBar";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { StoreFooter } from "@/components/StoreFooter";
 import { StoreHeader } from "@/components/StoreHeader";
 import {
@@ -14,10 +13,7 @@ import {
   readCart,
   writeCart,
 } from "@/lib/cart";
-import {
-  calculateShippingCents,
-  isCdmxCoverage,
-} from "@/lib/coverageRules";
+import { calculateShippingCents } from "@/lib/coverageRules";
 import { formatMxn } from "@/lib/money";
 import {
   formatPresentationChip,
@@ -107,6 +103,9 @@ export default function CarritoPage() {
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const [copiedFolio, setCopiedFolio] = useState(false);
   const [cartPulseKey, setCartPulseKey] = useState(0);
+  const [itemsExpanded, setItemsExpanded] = useState(false);
+  const [cpAutofilled, setCpAutofilled] = useState(false);
+  const cpSeqRef = useRef(0);
 
   async function refreshQuote(currentCart: CartLine[], cleanCp: string): Promise<QuoteData | null> {
     if (!/^\d{5}$/.test(cleanCp) || currentCart.length === 0) {
@@ -129,6 +128,7 @@ export default function CarritoPage() {
 
   async function verifyCp(rawCp: string, cartSnapshot: CartLine[]) {
     const clean = rawCp.replace(/\D/g, "").slice(0, 5);
+    const reqId = ++cpSeqRef.current;
     setCp(clean);
     try {
       window.localStorage.setItem(CP_STORAGE_KEY, clean);
@@ -137,6 +137,7 @@ export default function CarritoPage() {
     }
 
     if (!/^\d{5}$/.test(clean)) {
+      setCpAutofilled(false);
       setCoverage({
         kind: "invalid",
         message: "Ingresa un código postal válido de 5 dígitos.",
@@ -153,7 +154,9 @@ export default function CarritoPage() {
         body: JSON.stringify({ cp: clean }),
       });
       const data = await res.json();
+      if (reqId !== cpSeqRef.current) return;
       if (!res.ok || data.kind === "error") {
+        setCpAutofilled(false);
         setCoverage({
           kind: "error",
           message:
@@ -174,6 +177,7 @@ export default function CarritoPage() {
           entidad: data.entidad,
           municipio: data.municipio,
         });
+        if (data.municipio || data.entidad) setCpAutofilled(true);
         setAddress((prev) => ({
           ...prev,
           municipio: data.municipio || prev.municipio,
@@ -189,6 +193,7 @@ export default function CarritoPage() {
           entidad: data.entidad,
           municipio: data.municipio,
         });
+        if (data.municipio || data.entidad) setCpAutofilled(true);
         setAddress((prev) => ({
           ...prev,
           municipio: data.municipio || prev.municipio,
@@ -196,12 +201,14 @@ export default function CarritoPage() {
         }));
         setQuote(null);
       } else if (data.kind === "invalid") {
+        setCpAutofilled(false);
         setCoverage({
           kind: "invalid",
           message: data.message || "El código postal debe tener 5 dígitos.",
         });
         setQuote(null);
       } else {
+        setCpAutofilled(false);
         setCoverage({
           kind: "unavailable",
           message: data.message || "Todavía no contamos con envío a este código postal.",
@@ -209,6 +216,7 @@ export default function CarritoPage() {
         setQuote(null);
       }
     } catch {
+      if (reqId !== cpSeqRef.current) return;
       setCoverage({
         kind: "error",
         message: "Ocurrió un error temporal al validar tu código postal. Vuelve a intentarlo.",
@@ -332,10 +340,9 @@ export default function CarritoPage() {
       ? localSubtotalCents + shippingCents
       : localSubtotalCents;
 
-  const isOutsideCdmx = Boolean(
-    coverage.cp &&
-      (coverage.kind === "available" || coverage.kind === "pending_fee") &&
-      !isCdmxCoverage(coverage.cp, coverage.entidad)
+  const totalItemsCount = useMemo(
+    () => cart.reduce((sum, line) => sum + line.quantity, 0),
+    [cart]
   );
 
   function ensureIdempotencyKey(): string {
@@ -564,27 +571,32 @@ export default function CarritoPage() {
     <>
       <StoreHeader cartPulseKey={cartPulseKey} />
       <main className="store-shell">
-        <div style={{ display: "grid", gap: 8, marginBottom: 20 }}>
+        <div className="checkout-head-block">
           <p className="eyebrow">Compra como invitado</p>
-          <h1 style={{ margin: 0, fontSize: "clamp(1.9rem, 3.8vw, 2.6rem)" }}>
+          <h1 className="checkout-page-title">
             Tu carrito y entrega
           </h1>
-          <p className="muted" style={{ margin: 0 }}>
-            Ajusta tu pedido, valida tu código postal y confirma tu domicilio en un solo flujo.
+          <p className="muted checkout-page-sub">
+            Revisa tu orden, valida tu código postal y confirma tu entrega en minutos.
           </p>
         </div>
 
-        {/* Visual Stepper */}
+        {/* Single-Line Progress Stepper */}
         {cart.length > 0 && (
           <nav className="checkout-stepper" aria-label="Pasos de compra">
-            <span className="step-chip is-done">1. Tu pedido</span>
-            <span className="step-arrow" aria-hidden="true">→</span>
-            <span className={`step-chip ${cpValidated ? "is-done" : "is-active"}`}>
-              2. Cobertura CP
+            <span className="step-chip is-done">
+              <span className="step-dot" aria-hidden="true" />
+              1. Pedido
             </span>
-            <span className="step-arrow" aria-hidden="true">→</span>
+            <span className="step-line" aria-hidden="true" />
+            <span className={`step-chip ${cpValidated ? "is-done" : "is-active"}`}>
+              <span className="step-dot" aria-hidden="true" />
+              2. Cobertura
+            </span>
+            <span className="step-line" aria-hidden="true" />
             <span className={`step-chip ${cpValidated ? "is-active" : ""}`}>
-              3. Entrega y pago
+              <span className="step-dot" aria-hidden="true" />
+              3. Entrega
             </span>
           </nav>
         )}
@@ -608,18 +620,37 @@ export default function CarritoPage() {
         ) : (
           <div className="cart-layout">
             <div className="cart-main-col">
-              {/* STEP 1: ITEMS */}
-              <section className="card" aria-labelledby="cart-items-heading">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
-                  <h2 id="cart-items-heading" style={{ margin: 0, fontSize: "1.25rem" }}>
+              {/* STEP 1: COMPACT COLLAPSIBLE ITEMS */}
+              <section className="card checkout-step-card" aria-labelledby="cart-items-heading">
+                <div className="checkout-step-head">
+                  <h2 id="cart-items-heading" className="checkout-step-title">
                     1. Productos seleccionados
                   </h2>
-                  <Link href="/" className="btn btn-ghost btn-sm">
+                  <Link href="/" className="checkout-add-more-link">
                     + Seguir eligiendo
                   </Link>
                 </div>
 
-                <div style={{ display: "grid", gap: 12 }}>
+                <button
+                  type="button"
+                  className="checkout-items-summary-trigger tnum"
+                  aria-expanded={itemsExpanded}
+                  aria-controls="checkout-items-list"
+                  onClick={() => setItemsExpanded((prev) => !prev)}
+                >
+                  <span>
+                    Tu pedido ({totalItemsCount}) ·{" "}
+                    <strong>{formatMxn(subtotalCents)} MXN</strong>
+                  </span>
+                  <span className="checkout-toggle-pill">
+                    {itemsExpanded ? "Ocultar" : "Editar / Ver"}
+                  </span>
+                </button>
+
+                <div
+                  id="checkout-items-list"
+                  className={`checkout-items-wrap ${itemsExpanded ? "is-expanded" : ""}`}
+                >
                   {cart.map((line) => {
                     const info = catalogMap[line.presentationId];
                     if (!info) {
@@ -654,27 +685,18 @@ export default function CarritoPage() {
                           className="cart-item-thumb"
                         />
 
-                        <div style={{ minWidth: 0, display: "grid", gap: 3 }}>
-                          <div style={{ fontWeight: 700, fontSize: "1.04rem" }}>
-                            {copy.title}
-                          </div>
-                          <div className="field-hint">
-                            {info.name} · {chip.detailLabel}
-                          </div>
-                          <div className="tnum" style={{ marginTop: 2, fontWeight: 700 }}>
-                            {formatMxn(info.priceCents)} c/u
-                            <span className="muted" style={{ fontWeight: 400 }}>
-                              {" "}· {info.available} disponibles
-                            </span>
+                        <div className="cart-item-info">
+                          <div className="cart-item-name">{copy.title}</div>
+                          <div className="cart-item-meta tnum">
+                            {chip.shortLabel} · {formatMxn(info.priceCents).replace(/\.00$/, "")} c/u
                           </div>
                         </div>
 
-                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                          <div className="stepper" style={{ height: 40 }}>
+                        <div className="cart-item-controls-row">
+                          <div className="stepper cart-compact-stepper">
                             <button
                               type="button"
                               className="stepper-btn"
-                              style={{ width: 36 }}
                               aria-label={`Disminuir ${info.name}`}
                               onClick={() => updateLineQty(line.presentationId, -1)}
                             >
@@ -684,7 +706,6 @@ export default function CarritoPage() {
                             <button
                               type="button"
                               className="stepper-btn"
-                              style={{ width: 36 }}
                               aria-label={`Aumentar ${info.name}`}
                               disabled={line.quantity >= info.available}
                               onClick={() => updateLineQty(line.presentationId, 1)}
@@ -695,34 +716,45 @@ export default function CarritoPage() {
 
                           <button
                             type="button"
-                            className="btn btn-ghost btn-sm"
+                            className="cart-trash-btn"
                             aria-label={`Quitar ${info.name}`}
+                            title={`Quitar ${info.name}`}
                             onClick={() => removeLine(line.presentationId)}
                           >
-                            Quitar
+                            <svg
+                              width="16"
+                              height="16"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.9"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <polyline points="3 6 5 6 21 6" />
+                              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                              <path d="M10 11v6" />
+                              <path d="M14 11v6" />
+                              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                            </svg>
+                            <span className="sr-only">Quitar</span>
                           </button>
                         </div>
                       </div>
                     );
                   })}
                 </div>
-
-                <div style={{ marginTop: 14 }}>
-                  <FreeShippingBar
-                    subtotalCents={subtotalCents}
-                    isOutsideCdmx={isOutsideCdmx}
-                  />
-                </div>
               </section>
 
               {/* STEP 2: CP COVERAGE */}
-              <section className="card" aria-labelledby="cp-heading">
-                <div style={{ display: "grid", gap: 14 }}>
+              <section className="card checkout-step-card" aria-labelledby="cp-heading">
+                <div style={{ display: "grid", gap: 12 }}>
                   <div>
-                    <h2 id="cp-heading" style={{ margin: 0, fontSize: "1.25rem" }}>
+                    <h2 id="cp-heading" className="checkout-step-title">
                       2. Cobertura por código postal
                     </h2>
-                    <p className="field-hint" style={{ marginTop: 5 }}>
+                    <p className="field-hint" style={{ marginTop: 4 }}>
                       Ingresa tu código postal a 5 dígitos para calcular el envío
                     </p>
                   </div>
@@ -732,7 +764,7 @@ export default function CarritoPage() {
                       e.preventDefault();
                       verifyCp(cp, cart);
                     }}
-                    style={{ display: "grid", gap: 8 }}
+                    style={{ display: "grid", gap: 7 }}
                   >
                     <label htmlFor="cp-input" className="field-label">
                       Código postal
@@ -747,11 +779,17 @@ export default function CarritoPage() {
                         maxLength={5}
                         placeholder="Ej. 02000"
                         value={cp}
-                        onChange={(e) => setCp(e.target.value.replace(/\D/g, "").slice(0, 5))}
+                        onChange={(e) => {
+                          const next = e.target.value.replace(/\D/g, "").slice(0, 5);
+                          setCp(next);
+                          if (next.length === 5 && next !== cp) {
+                            verifyCp(next, cart);
+                          }
+                        }}
                       />
                       <button
                         type="submit"
-                        className="btn btn-primary cp-bar-btn"
+                        className="btn btn-cp-secondary cp-bar-btn"
                         disabled={coverage.kind === "checking"}
                       >
                         {coverage.kind === "checking" ? "Validando…" : "Validar cobertura"}
@@ -760,15 +798,31 @@ export default function CarritoPage() {
                   </form>
 
                   {coverage.kind === "available" && (
-                    <div className="status-banner ok" role="status">
-                      <div>
-                        <strong>{coverage.message}</strong>
-                        <div style={{ marginTop: 4, fontSize: "0.86rem" }}>
-                          CP {coverage.cp} · {coverage.zone || `${coverage.municipio}, ${coverage.entidad}`} · Envío:{" "}
-                          <strong className="tnum">
+                    <div className="status-banner ok cp-confirm-banner" role="status">
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        style={{ flexShrink: 0, marginTop: 2 }}
+                        aria-hidden="true"
+                      >
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                      <div style={{ minWidth: 0 }}>
+                        <strong style={{ display: "block", fontSize: "0.86rem" }}>
+                          {coverage.message}
+                        </strong>
+                        <div className="tnum" style={{ marginTop: 2, fontSize: "0.82rem", opacity: 0.94 }}>
+                          CP {coverage.cp} · {coverage.zone || `${coverage.municipio}, ${coverage.entidad}`} —{" "}
+                          <strong>
                             {freeShippingApplied
-                              ? "GRATIS ($0.00)"
-                              : formatMxn(shippingCents ?? coverage.feeCents ?? 0)}
+                              ? "Envío GRATIS ($0.00)"
+                              : `Envío ${formatMxn(shippingCents ?? coverage.feeCents ?? 0)}`}
                           </strong>
                         </div>
                       </div>
@@ -779,9 +833,9 @@ export default function CarritoPage() {
                     <div className="status-banner info-warm" role="status">
                       <div>
                         <strong>{coverage.message}</strong>
-                        <div style={{ marginTop: 4, fontSize: "0.85rem", opacity: 0.9 }}>
+                        <div style={{ marginTop: 4, fontSize: "0.84rem", opacity: 0.9 }}>
                           CP {coverage.cp}
-                          {coverage.zone ? ` · ${coverage.zone}` : ""}. En breve actualizaremos la tarifa para liberar compras en esta zona.
+                          {coverage.zone ? ` · ${coverage.zone}` : ""}. En breve actualizaremos la tarifa para esta zona.
                         </div>
                       </div>
                     </div>
@@ -801,78 +855,62 @@ export default function CarritoPage() {
                 </div>
               </section>
 
-              {/* STEP 3: GUEST DELIVERY DETAILS (no duplicate submit button) */}
-              <section className="card" aria-labelledby="address-heading">
-                <div style={{ display: "grid", gap: 14 }}>
+              {/* STEP 3: MOBILE-FIRST DELIVERY FORM */}
+              <section className="card checkout-step-card" aria-labelledby="address-heading">
+                <div style={{ display: "grid", gap: 12 }}>
                   <div>
-                    <h2 id="address-heading" style={{ margin: 0, fontSize: "1.25rem" }}>
+                    <h2 id="address-heading" className="checkout-step-title">
                       3. Datos de contacto y entrega
                     </h2>
-                    <p className="field-hint" style={{ marginTop: 5 }}>
+                    <p className="field-hint" style={{ marginTop: 4 }}>
                       {cpValidated
                         ? `Entrega en CP ${coverage.cp}. Tus artículos se conservan si editas cualquier campo.`
                         : "Tus productos se conservan. Valida primero tu código postal para habilitar el envío."}
                     </p>
                   </div>
 
-                  <form id="checkout-form" onSubmit={handleCheckoutSubmit} style={{ display: "grid", gap: 14 }}>
-                    <div className="checkout-grid-2">
-                      <label className="field">
-                        <span className="field-label">Nombre completo *</span>
-                        <input
-                          className="input"
-                          required
-                          autoComplete="name"
-                          disabled={!cpValidated}
-                          value={address.name}
-                          onChange={(e) => setAddress({ ...address, name: e.target.value })}
-                          placeholder="Tu nombre"
-                        />
-                      </label>
+                  <form id="checkout-form" onSubmit={handleCheckoutSubmit} className="checkout-form-stack">
+                    <label className="field">
+                      <span className="field-label">Nombre completo *</span>
+                      <input
+                        className="input"
+                        required
+                        autoComplete="name"
+                        disabled={!cpValidated}
+                        value={address.name}
+                        onChange={(e) => setAddress({ ...address, name: e.target.value })}
+                        placeholder="Tu nombre"
+                      />
+                    </label>
 
-                      <label className="field">
-                        <span className="field-label">Correo electrónico *</span>
-                        <input
-                          className="input"
-                          type="email"
-                          required
-                          autoComplete="email"
-                          disabled={!cpValidated}
-                          value={address.email}
-                          onChange={(e) => setAddress({ ...address, email: e.target.value })}
-                          placeholder="tu@correo.com"
-                        />
-                      </label>
-                    </div>
+                    <label className="field">
+                      <span className="field-label">Correo electrónico *</span>
+                      <input
+                        className="input"
+                        type="email"
+                        required
+                        autoComplete="email"
+                        disabled={!cpValidated}
+                        value={address.email}
+                        onChange={(e) => setAddress({ ...address, email: e.target.value })}
+                        placeholder="tu@correo.com"
+                      />
+                    </label>
 
-                    <div className="checkout-grid-2">
-                      <label className="field">
-                        <span className="field-label">Teléfono (10 dígitos) *</span>
-                        <input
-                          className="input tnum"
-                          type="tel"
-                          inputMode="tel"
-                          required
-                          autoComplete="tel"
-                          disabled={!cpValidated}
-                          value={address.phone}
-                          onChange={(e) => setAddress({ ...address, phone: e.target.value })}
-                          placeholder="55 0000 0000"
-                        />
-                      </label>
-
-                      <label className="field">
-                        <span className="field-label">Colonia *</span>
-                        <input
-                          className="input"
-                          required
-                          disabled={!cpValidated}
-                          value={address.colonia}
-                          onChange={(e) => setAddress({ ...address, colonia: e.target.value })}
-                          placeholder="Colonia"
-                        />
-                      </label>
-                    </div>
+                    <label className="field">
+                      <span className="field-label">Teléfono (10 dígitos) *</span>
+                      <input
+                        className="input tnum"
+                        type="tel"
+                        inputMode="numeric"
+                        required
+                        autoComplete="tel"
+                        disabled={!cpValidated}
+                        value={address.phone}
+                        onChange={(e) => setAddress({ ...address, phone: e.target.value })}
+                        placeholder="55 0000 0000"
+                      />
+                    </label>
 
                     <label className="field">
                       <span className="field-label">Calle *</span>
@@ -887,7 +925,7 @@ export default function CarritoPage() {
                       />
                     </label>
 
-                    <div className="checkout-grid-2">
+                    <div className="checkout-pair-2">
                       <label className="field">
                         <span className="field-label">Número exterior *</span>
                         <input
@@ -912,15 +950,30 @@ export default function CarritoPage() {
                       </label>
                     </div>
 
-                    <div className="checkout-grid-2">
+                    <label className="field">
+                      <span className="field-label">Colonia *</span>
+                      <input
+                        className="input"
+                        required
+                        disabled={!cpValidated}
+                        value={address.colonia}
+                        onChange={(e) => setAddress({ ...address, colonia: e.target.value })}
+                        placeholder="Colonia"
+                      />
+                    </label>
+
+                    <div className="checkout-pair-2">
                       <label className="field">
                         <span className="field-label">Alcaldía o municipio *</span>
                         <input
-                          className="input"
+                          className={`input ${cpAutofilled ? "is-autofilled" : ""}`}
                           required
                           disabled={!cpValidated}
                           value={address.municipio}
-                          onChange={(e) => setAddress({ ...address, municipio: e.target.value })}
+                          onChange={(e) => {
+                            setCpAutofilled(false);
+                            setAddress({ ...address, municipio: e.target.value });
+                          }}
                           placeholder="Alcaldía o municipio"
                         />
                       </label>
@@ -928,11 +981,14 @@ export default function CarritoPage() {
                       <label className="field">
                         <span className="field-label">Entidad *</span>
                         <input
-                          className="input"
+                          className={`input ${cpAutofilled ? "is-autofilled" : ""}`}
                           required
                           disabled={!cpValidated}
                           value={address.entidad}
-                          onChange={(e) => setAddress({ ...address, entidad: e.target.value })}
+                          onChange={(e) => {
+                            setCpAutofilled(false);
+                            setAddress({ ...address, entidad: e.target.value });
+                          }}
                           placeholder="Ciudad de México"
                         />
                       </label>
@@ -941,7 +997,7 @@ export default function CarritoPage() {
                     <label className="field">
                       <span className="field-label">Referencias de entrega (opcional)</span>
                       <input
-                        className="input"
+                        className="input input-compact"
                         disabled={!cpValidated}
                         value={address.references}
                         onChange={(e) => setAddress({ ...address, references: e.target.value })}
@@ -959,13 +1015,13 @@ export default function CarritoPage() {
               </section>
             </div>
 
-            {/* RIGHT COLUMN: SINGLE CTA STICKY SUMMARY */}
+            {/* RIGHT COLUMN: HIGH-TRUST STICKY SUMMARY + CLIP CTA */}
             <aside className="cart-summary-col" aria-label="Resumen de compra">
-              <div className="card" style={{ display: "grid", gap: 15 }}>
-                <h2 style={{ margin: 0, fontSize: "1.22rem" }}>Resumen</h2>
+              <div className="card checkout-summary-card">
+                <h2 style={{ margin: 0, fontSize: "1.2rem" }}>Resumen</h2>
 
                 <div className="summary-row">
-                  <span className="tnum">Productos ({cart.reduce((s, l) => s + l.quantity, 0)})</span>
+                  <span className="tnum">Subtotal ({totalItemsCount})</span>
                   <span className="tnum">{formatMxn(subtotalCents)}</span>
                 </div>
 
@@ -989,7 +1045,7 @@ export default function CarritoPage() {
                   </span>
                 </div>
 
-                <div className="summary-total">
+                <div className="summary-total checkout-summary-total">
                   <span>Total</span>
                   <span className="tnum">
                     {shippingCents !== null ? formatMxn(totalCents) : "Por confirmar"}
@@ -999,7 +1055,7 @@ export default function CarritoPage() {
                 <button
                   type="submit"
                   form="checkout-form"
-                  className="btn btn-primary btn-block"
+                  className="btn btn-primary btn-block checkout-submit-cta"
                   disabled={!cpValidated || submitting}
                 >
                   {submitting
@@ -1011,8 +1067,8 @@ export default function CarritoPage() {
                         : "Completa tu CP para continuar"}
                 </button>
 
-                <p className="field-hint" style={{ margin: 0, lineHeight: 1.5 }}>
-                  Validamos cobertura y te enviamos tu enlace de pago seguro con Clip al confirmar tu orden.
+                <p className="checkout-security-seal">
+                  🔒 Enlace de pago encriptado vía Clip · Sin crear cuenta · +18
                 </p>
               </div>
             </aside>
