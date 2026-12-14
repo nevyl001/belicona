@@ -2119,23 +2119,111 @@ textarea {
   min-height: 2.5rem;
 }
 
-.pcard-price-block {
+.pcard-bottom-stack {
   margin-top: auto;
-  padding-top: 10px;
+  padding-top: 12px;
   border-top: 1px solid var(--border);
+  display: grid;
+  gap: 10px;
+}
+
+.pcard-pack-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.pcard-pack-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 46px;
+  padding: 6px 4px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--text-soft);
+  cursor: pointer;
+  transition:
+    border-color 160ms ease-out,
+    background-color 160ms ease-out,
+    color 160ms ease-out,
+    transform 140ms ease-out;
+}
+
+.pcard-pack-chip:hover {
+  border-color: var(--border-strong);
+  background: rgba(255, 255, 255, 0.055);
+  color: var(--text);
+}
+
+.pcard-pack-chip.is-selected {
+  border-color: rgba(212, 175, 55, 0.72);
+  background: linear-gradient(
+    180deg,
+    rgba(212, 175, 55, 0.16) 0%,
+    rgba(212, 175, 55, 0.05) 100%
+  );
+  color: #fff;
+  box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.2);
+}
+
+.pcard-pack-chip.is-soldout {
+  opacity: 0.45;
+  border-style: dashed;
+}
+
+.pcard-pack-title {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.pcard-pack-sub {
+  font-size: 0.64rem;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.pcard-pack-sub.is-save {
+  color: #f3d778;
+}
+
+.pcard-price-block {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .pcard-price-main {
   font-family: var(--font-display), var(--font-sans), sans-serif;
-  font-size: 1.04rem;
+  font-size: 1.16rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--text);
+}
+
+.pcard-price-cur {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.pcard-unit-tag {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+
+.pcard-unit-tag.is-out {
+  color: #fda4af;
 }
 
 .pcard-actions {
@@ -2145,8 +2233,8 @@ textarea {
 }
 
 .pcard-actions .btn-sm {
-  min-height: 40px;
-  padding: 8px 10px;
+  min-height: 42px;
+  padding: 8px 11px;
   font-size: 0.78rem;
   white-space: nowrap;
 }

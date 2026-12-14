@@ -1,26 +1,18 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FreeShippingBar } from "@/components/FreeShippingBar";
 import { IntroSplash } from "@/components/IntroSplash";
 import { CatalogArticle } from "@/components/ProductDetailView";
 import { StoreFooter } from "@/components/StoreFooter";
 import { StoreHeader } from "@/components/StoreHeader";
+import { StoreProductCard } from "@/components/StoreProductCard";
 import {
   CART_UPDATED_EVENT,
   CartLine,
   addCartQuantity,
   readCart,
 } from "@/lib/cart";
-import { formatMxn } from "@/lib/money";
-import {
-  formatPresentationChip,
-  resolveCommercialCopy,
-  resolveFlavorTheme,
-  resolveProductMedia,
-  slugForArticle,
-} from "@/lib/productMedia";
 
 export default function HomePage() {
   const [articles, setArticles] = useState<CatalogArticle[]>([]);
@@ -159,90 +151,14 @@ export default function HomePage() {
             </div>
           ) : (
             <div className="storefront-grid">
-              {articles.map((article) => {
-                const slug = slugForArticle(article.name, article.id);
-                const detailHref = `/producto/${slug}`;
-                const copy = resolveCommercialCopy(article.name, article.description);
-                const theme = resolveFlavorTheme(article.name);
-                const media = resolveProductMedia(
-                  article.name,
-                  article.photoPath,
-                  article.photoUrl
-                );
-
-                // Six / base presentation for quick add
-                const sixPres =
-                  article.presentations.find((p) => {
-                    const chip = formatPresentationChip(p.name, article.unitLabel);
-                    return chip.unitCount === 6;
-                  }) ||
-                  article.presentations.find((p) => !p.soldOut && p.available > 0) ||
-                  article.presentations[0];
-
-                const minPrice = article.presentations.length
-                  ? Math.min(...article.presentations.map((p) => p.priceCents))
-                  : 0;
-                const sixChip = sixPres
-                  ? formatPresentationChip(sixPres.name, article.unitLabel)
-                  : null;
-                const sixAvail = Boolean(sixPres && !sixPres.soldOut && sixPres.available > 0);
-                const justAdded = Boolean(sixPres && addedByPres[sixPres.id]);
-
-                return (
-                  <article className="pcard" key={article.id}>
-                    <Link href={detailHref} className="pcard-media-link" aria-label={`Ver ${copy.title}`}>
-                      <div
-                        className="pcard-aura"
-                        style={{ background: theme.auraBg }}
-                        aria-hidden="true"
-                      />
-                      <div className="pcard-pills">
-                        <span className="glass-pill">5.0% Alc. Vol.</span>
-                        <span className="glass-pill">355 ml</span>
-                      </div>
-                      <img
-                        src={media.primaryUrl}
-                        alt={copy.title}
-                        className="pcard-img"
-                      />
-                    </Link>
-
-                    <div className="pcard-body">
-                      <Link href={detailHref}>
-                        <h3 className="pcard-title">{copy.title}</h3>
-                      </Link>
-                      <p className="pcard-desc">{copy.description}</p>
-
-                      <div className="pcard-price-block">
-                        <span className="pcard-price-main">
-                          Desde {formatMxn(minPrice)} MXN
-                        </span>
-                        <span className="field-hint">6, 12 o 24 latas</span>
-                      </div>
-
-                      <div className="pcard-actions">
-                        <Link href={detailHref} className="btn btn-secondary btn-sm">
-                          Ver producto
-                        </Link>
-                        {sixPres && (
-                          <button
-                            type="button"
-                            className={`btn btn-primary btn-sm tnum ${justAdded ? "is-confirmed" : ""}`}
-                            disabled={!sixAvail}
-                            onClick={() => handleQuickAddSix(sixPres)}
-                          >
-                            {!sixAvail
-                              ? "Agotado"
-                              : justAdded
-                                ? "✓ Agregado"
-                                : `+ Agregar ${sixChip?.unitCount === 6 ? "Six" : sixChip?.shortLabel || ""} (${formatMxn(sixPres.priceCents).replace(/\.00$/, "")})`}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
+              {articles.map((article) => (
+                <StoreProductCard
+                  key={article.id}
+                  article={article}
+                  addedByPres={addedByPres}
+                  onQuickAdd={handleQuickAddSix}
+                />
+              ))}
             </div>
           )}
         </section>

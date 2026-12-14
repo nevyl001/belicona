@@ -290,3 +290,52 @@ export function formatPresentationChip(name: string, unitLabel = "lata"): Format
     unitCount: null,
   };
 }
+
+export interface PackPriceInput {
+  priceCents: number;
+  name: string;
+  soldOut?: boolean;
+  available?: number;
+}
+
+export function computeBaseUnitCents(
+  presentations: PackPriceInput[],
+  unitLabel = "lata"
+): number | null {
+  const candidates = presentations
+    .map((p) => {
+      const chip = formatPresentationChip(p.name, unitLabel);
+      return chip.unitCount && chip.unitCount > 0
+        ? { count: chip.unitCount, unitPrice: p.priceCents / chip.unitCount }
+        : null;
+    })
+    .filter((x): x is { count: number; unitPrice: number } => Boolean(x))
+    .sort((a, b) => a.count - b.count);
+  return candidates[0]?.unitPrice ?? null;
+}
+
+export function computePackMetrics(
+  pres: PackPriceInput,
+  baseUnitCents: number | null,
+  unitLabel = "lata"
+) {
+  const chip = formatPresentationChip(pres.name, unitLabel);
+  const isOut = Boolean(pres.soldOut || (pres.available ?? 0) <= 0);
+  const unitCents =
+    chip.unitCount && chip.unitCount > 1
+      ? Math.round(pres.priceCents / chip.unitCount)
+      : null;
+
+  let savingsPesos = 0;
+  if (
+    !isOut &&
+    baseUnitCents &&
+    chip.unitCount &&
+    chip.unitCount > 1 &&
+    pres.priceCents < baseUnitCents * chip.unitCount
+  ) {
+    savingsPesos = Math.round((baseUnitCents * chip.unitCount - pres.priceCents) / 100);
+  }
+
+  return { chip, isOut, unitCents, savingsPesos };
+}

@@ -12,6 +12,8 @@ import {
 } from "@/lib/cart";
 import { formatMxn } from "@/lib/money";
 import {
+  computeBaseUnitCents,
+  computePackMetrics,
   formatPresentationChip,
   resolveCommercialCopy,
   resolveFlavorTheme,
@@ -95,18 +97,10 @@ export function ProductDetailView({
     [article.name, article.photoPath, article.photoUrl]
   );
 
-  const baseUnitCents = useMemo(() => {
-    const candidates = article.presentations
-      .map((p) => {
-        const chip = formatPresentationChip(p.name, article.unitLabel);
-        return chip.unitCount && chip.unitCount > 0
-          ? { count: chip.unitCount, unitPrice: p.priceCents / chip.unitCount }
-          : null;
-      })
-      .filter((x): x is { count: number; unitPrice: number } => Boolean(x))
-      .sort((a, b) => a.count - b.count);
-    return candidates[0]?.unitPrice ?? null;
-  }, [article.presentations, article.unitLabel]);
+  const baseUnitCents = useMemo(
+    () => computeBaseUnitCents(article.presentations, article.unitLabel),
+    [article.presentations, article.unitLabel]
+  );
 
   const cartPriceMap = useMemo(() => {
     const map: Record<string, number> = {};
@@ -256,26 +250,12 @@ export function ProductDetailView({
                   aria-labelledby="pres-group-label"
                 >
                   {article.presentations.map((pres) => {
-                    const chip = formatPresentationChip(pres.name, article.unitLabel);
+                    const { chip, isOut, unitCents, savingsPesos } = computePackMetrics(
+                      pres,
+                      baseUnitCents,
+                      article.unitLabel
+                    );
                     const isSelected = pres.id === activePresentation.id;
-                    const isOut = pres.soldOut || pres.available <= 0;
-                    const unitCents =
-                      chip.unitCount && chip.unitCount > 1
-                        ? Math.round(pres.priceCents / chip.unitCount)
-                        : null;
-
-                    let savingsPesos = 0;
-                    if (
-                      !isOut &&
-                      baseUnitCents &&
-                      chip.unitCount &&
-                      chip.unitCount > 1 &&
-                      pres.priceCents < baseUnitCents * chip.unitCount
-                    ) {
-                      savingsPesos = Math.round(
-                        (baseUnitCents * chip.unitCount - pres.priceCents) / 100
-                      );
-                    }
 
                     return (
                       <button
