@@ -8,6 +8,7 @@ import {
   CartLine,
   addCartQuantity,
   countCartItems,
+  openCartDrawer,
   readCart,
 } from "@/lib/cart";
 import { formatMxn } from "@/lib/money";
@@ -78,12 +79,22 @@ export function ProductDetailView({
     };
   }, []);
 
+  const orderedPresentations = useMemo(
+    () =>
+      [...article.presentations].sort((a, b) => {
+        const ca = formatPresentationChip(a.name, article.unitLabel).unitCount ?? 999;
+        const cb = formatPresentationChip(b.name, article.unitLabel).unitCount ?? 999;
+        return ca - cb;
+      }),
+    [article.presentations, article.unitLabel]
+  );
+
   const activePresentation = useMemo(
     () =>
-      article.presentations.find((p) => p.id === selectedPresId) ||
-      article.presentations[0] ||
+      orderedPresentations.find((p) => p.id === selectedPresId) ||
+      orderedPresentations[0] ||
       null,
-    [article.presentations, selectedPresId]
+    [orderedPresentations, selectedPresId]
   );
 
   const copy = useMemo(
@@ -163,6 +174,7 @@ export function ProductDetailView({
     } else {
       setCartNotice("");
     }
+    openCartDrawer();
 
     if (confirmTimerRef.current) window.clearTimeout(confirmTimerRef.current);
     confirmTimerRef.current = window.setTimeout(() => {
@@ -180,13 +192,25 @@ export function ProductDetailView({
   const lineSubtotalCents = activePresentation ? activePresentation.priceCents * Math.max(1, currentQty) : 0;
   const isConfirmed = Boolean(activePresentation && justAddedPresId === activePresentation.id);
 
+  const activeMetrics = activePresentation
+    ? computePackMetrics(activePresentation, baseUnitCents, article.unitLabel)
+    : null;
+  const stickyUnitText =
+    activeMetrics?.unitCents && isAvailable
+      ? ` · $${Math.round(activeMetrics.unitCents / 100)}/${article.unitLabel}`
+      : "";
+  const isLimitedEdition = /edicion\s+limitada|pina/i.test(
+    article.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  );
+
   const otherArticles = useMemo(
     () => allArticles.filter((a) => a.id !== article.id),
     [allArticles, article.id]
   );
 
   return (
-    <div className="stage-enter">
+    <>
+      <div className="stage-enter pdp-root">
       <div className="breadcrumb-bar">
         <Link href="/" className="breadcrumb-back">
           ← Volver a todos los productos
@@ -194,21 +218,24 @@ export function ProductDetailView({
       </div>
 
       <section className="catalog-editorial" aria-label={copy.title}>
-        {/* LEFT: Full-bleed Stage */}
-        <div className="product-stage">
+        {/* LEFT: Editorial Stage with flavor-matched ambient gradient */}
+        <div
+          className="product-stage"
+          style={{
+            background: `radial-gradient(circle at 50% 42%, ${theme.auraEdge.replace(/[\d.]+\)$/, "0.18)")} 0%, rgba(18, 18, 22, 0.94) 72%, #09090b 100%)`,
+          }}
+        >
           <div
             className="product-stage-aura"
             style={{ background: theme.auraBg }}
             aria-hidden="true"
           />
 
-          <div className="stage-glass-top">
-            <div className="stage-glass-pills" aria-label="Especificaciones">
-              <span className="glass-pill">5.0% Alc. Vol.</span>
-              <span className="glass-pill">355 ml</span>
-              <span className="glass-pill">100% Agave Azul</span>
+          {isLimitedEdition && (
+            <div className="stage-glass-top">
+              <span className="pill-limited-gold">Edición Limitada</span>
             </div>
-          </div>
+          )}
 
           <img
             key={media.primaryUrl}
@@ -221,20 +248,24 @@ export function ProductDetailView({
         {/* RIGHT: Buy Panel */}
         <div className="product-buy-col">
           <div>
-            <p className="eyebrow">Destilado de agave · Pulpa natural</p>
+            <p className="eyebrow">Destilado 100% Agave Azul · Pulpa Natural</p>
             <h1 className="product-title">{copy.title}</h1>
             <p className="product-desc">{copy.description}</p>
           </div>
 
-          <div className="attribute-strip" aria-label="Notas de sabor">
-            {copy.notes.map((note) => (
-              <span className="attribute-pill" key={note}>
-                {note}
-              </span>
-            ))}
+          <div className="specs-bar" aria-label="Especificaciones del producto">
+            <span className="specs-bar-item">5.0% Alc. Vol.</span>
+            <span className="specs-bar-sep" aria-hidden="true" />
+            <span className="specs-bar-item">355 ml</span>
+            <span className="specs-bar-sep" aria-hidden="true" />
+            <span className="specs-bar-item">100% Agave Azul</span>
           </div>
 
-          {article.presentations.length > 0 && activePresentation && presMeta ? (
+          <p className="attribute-line" aria-label="Notas de sabor">
+            {copy.notes.join(" · ")}
+          </p>
+
+          {orderedPresentations.length > 0 && activePresentation && presMeta ? (
             <>
               <div style={{ display: "grid", gap: 10 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
@@ -249,13 +280,14 @@ export function ProductDetailView({
                   role="radiogroup"
                   aria-labelledby="pres-group-label"
                 >
-                  {article.presentations.map((pres) => {
+                  {orderedPresentations.map((pres) => {
                     const { chip, isOut, unitCents, savingsPesos } = computePackMetrics(
                       pres,
                       baseUnitCents,
                       article.unitLabel
                     );
                     const isSelected = pres.id === activePresentation.id;
+                    const isBestValue = !isOut && chip.unitCount === 24;
 
                     return (
                       <button
@@ -263,19 +295,27 @@ export function ProductDetailView({
                         type="button"
                         role="radio"
                         aria-checked={isSelected}
-                        className={`pres-card ${isSelected ? "is-selected" : ""} ${isOut ? "is-soldout" : ""}`}
+                        className={`pres-card ${isSelected ? "is-selected" : ""} ${isBestValue ? "is-best-value" : ""} ${isOut ? "is-soldout" : ""}`}
                         onClick={() => {
                           setSelectedPresId(pres.id);
                           setCartNotice("");
                         }}
                       >
-                        <div className="pres-card-top">
-                          <span className="pres-card-title">{chip.shortLabel}</span>
-                          {savingsPesos >= 1 && (
-                            <span className="pres-save-badge tnum">Ahorra ${savingsPesos}</span>
+                        <div className="pres-card-left">
+                          <div className="pres-card-top">
+                            <span className="pres-card-title">{chip.shortLabel}</span>
+                            {savingsPesos >= 1 && (
+                              <span className="pres-save-badge tnum">Ahorra ${savingsPesos}</span>
+                            )}
+                          </div>
+                          {isBestValue && unitCents && (
+                            <span className="pres-best-tag tnum">
+                              Mejor precio · ${Math.round(unitCents / 100)}/{article.unitLabel}
+                            </span>
                           )}
                         </div>
-                        <div>
+
+                        <div className="pres-card-right">
                           <div className="pres-card-price">
                             {isOut ? "Agotado" : formatMxn(pres.priceCents)}
                           </div>
@@ -435,6 +475,34 @@ export function ProductDetailView({
           </div>
         </section>
       )}
-    </div>
+      </div>
+
+      {activePresentation && presMeta && (
+        <div className="sticky-pdp-bar" role="region" aria-label="Resumen rápido de compra">
+          <div className="sticky-pdp-summary">
+            <div className="sticky-pdp-total tnum">
+              {formatMxn(lineSubtotalCents)} <span className="sticky-pdp-cur">MXN</span>
+            </div>
+            <div className="sticky-pdp-sub tnum">
+              {currentQty > 1 ? `${currentQty} × ` : ""}
+              {presMeta.shortLabel}
+              {stickyUnitText}
+            </div>
+          </div>
+          <button
+            type="button"
+            className={`btn btn-primary sticky-pdp-cta tnum ${isConfirmed ? "is-confirmed" : ""}`}
+            disabled={!isAvailable}
+            onClick={handleAddToCart}
+          >
+            {!isAvailable
+              ? "Agotado"
+              : isConfirmed
+                ? "✓ Agregado"
+                : "Agregar al carrito"}
+          </button>
+        </div>
+      )}
+    </>
   );
 }

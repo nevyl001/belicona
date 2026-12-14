@@ -11,6 +11,7 @@ import {
   CART_UPDATED_EVENT,
   CartLine,
   addCartQuantity,
+  openCartDrawer,
   readCart,
 } from "@/lib/cart";
 
@@ -71,10 +72,13 @@ export default function HomePage() {
 
   function handleQuickAddSix(presentation: CatalogArticle["presentations"][number]) {
     if (presentation.soldOut || presentation.available <= 0) return;
-    const { lines } = addCartQuantity(presentation.id, 1, presentation.available);
+    const { lines, added } = addCartQuantity(presentation.id, 1, presentation.available);
     setCartLines(lines);
     setCartPulseKey((k) => k + 1);
     setAddedByPres((prev) => ({ ...prev, [presentation.id]: true }));
+    if (added > 0) {
+      openCartDrawer();
+    }
     if (timersRef.current[presentation.id]) {
       window.clearTimeout(timersRef.current[presentation.id]);
     }
@@ -83,44 +87,56 @@ export default function HomePage() {
     }, 1800);
   }
 
+  function scrollToProducts(e: React.MouseEvent<HTMLAnchorElement>) {
+    e.preventDefault();
+    const target = document.getElementById("productos-section");
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
   return (
     <>
       <IntroSplash />
       <StoreHeader cartPulseKey={cartPulseKey} />
 
       <main className="store-shell">
-        {/* Hero Editorial de Marca (Compacto y de Alto Impacto) */}
+        {/* Hero Editorial Mobile-First Above the Fold */}
         <section className="brand-hero stage-enter" aria-label="Belicona · La bebida del Abelito">
           <div className="brand-hero-copy">
-            <p className="eyebrow">Destilado 100% Agave Azul · Pulpa Natural · 5.0% Alc. Vol.</p>
+            <p className="eyebrow">Destilado 100% Agave Azul · Pulpa Natural</p>
             <h1 className="brand-hero-title">
               LA BEBIDA DEL ABELITO AHORA EN SU TIENDA OFICIAL
             </h1>
             <p className="brand-hero-sub">
-              Elige tu sabor favorito en presentaciones de 6, 12 o 24 latas de 355 ml listas para enfriar y disfrutar.
+              Elige tu sabor favorito en presentaciones de 6, 12 o 24 latas listas para disfrutar.
             </p>
-            <span className="brand-hero-ship-badge">
-              Envío GRATIS en CDMX en pedidos desde $1,500 MXN
-            </span>
+            <a
+              href="#productos-section"
+              onClick={scrollToProducts}
+              className="btn btn-primary hero-cta-btn"
+            >
+              Explorar sabores ↓
+            </a>
           </div>
 
           <div className="brand-hero-media">
             <img
               src="/productos/campana-fiesta.webp"
-              alt="Sabores oficiales de Belicona en lata de 355 ml"
+              alt="Sabores oficiales de Belicona en lata"
               className="brand-hero-img"
             />
           </div>
         </section>
 
         {totalCartCents > 0 && (
-          <div style={{ marginBottom: 24 }}>
+          <div style={{ marginBottom: 20 }}>
             <FreeShippingBar subtotalCents={totalCartCents} />
           </div>
         )}
 
         {/* Grid Principal de Todos los Sabores */}
-        <section aria-labelledby="products-heading">
+        <section id="productos-section" className="products-anchor-section" aria-labelledby="products-heading">
           <div className="storefront-grid-head">
             <div>
               <p className="eyebrow">Compra directa</p>
@@ -128,11 +144,14 @@ export default function HomePage() {
                 Nuestros sabores
               </h2>
             </div>
-            {!loading && articles.length > 0 && (
-              <span className="field-hint tnum">
-                {articles.length} {articles.length === 1 ? "producto disponible" : "sabores disponibles"}
-              </span>
-            )}
+
+            <div className="specs-bar" aria-label="Especificaciones del producto">
+              <span className="specs-bar-item">5.0% Alc. Vol.</span>
+              <span className="specs-bar-sep" aria-hidden="true" />
+              <span className="specs-bar-item">355 ml</span>
+              <span className="specs-bar-sep" aria-hidden="true" />
+              <span className="specs-bar-item">100% Agave Azul</span>
+            </div>
           </div>
 
           {loading ? (

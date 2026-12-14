@@ -88,15 +88,15 @@ export function resolveCommercialCopy(name: string, description: string | null |
     }
   }
 
-  let notes = ["Sírvela bien fría", "Fruta natural", "Envío a domicilio"];
+  let notes = ["Sírvela bien fría", "Fruta natural", "Envío directo"];
   if (normName.includes("maracuy")) {
-    notes = ["Maracuyá natural", "Cítrica intensa", "5.0% Alc. Vol."];
+    notes = ["Maracuyá natural", "Cítrica intensa", "Sírvela bien fría"];
   } else if (normName.includes("pepino")) {
-    notes = ["Pepino y limón", "Frescura ligera", "5.0% Alc. Vol."];
+    notes = ["Pepino fresco y limón", "Ligera y herbal", "Sírvela bien fría"];
   } else if (normName.includes("cantarito")) {
-    notes = ["Cítricos mexicanos", "Receta clásica", "5.0% Alc. Vol."];
+    notes = ["Toronja, naranja y limón", "Receta clásica", "Sírvela bien fría"];
   } else if (normName.includes("pina") || normName.includes("coco")) {
-    notes = ["Edición limitada", "Piña y coco", "5.0% Alc. Vol."];
+    notes = ["Edición limitada", "Piña madura y coco", "Sírvela bien fría"];
   }
 
   return { title, description: nextDesc, notes };
@@ -257,7 +257,7 @@ export function formatPresentationChip(name: string, unitLabel = "lata"): Format
   if (/\bsix\b/.test(norm) || /\b6\b/.test(norm)) {
     return {
       shortLabel: "6 latas",
-      detailLabel: "Paquete de 6 latas · 355 ml c/u",
+      detailLabel: "Paquete de 6 latas",
       isPack: true,
       unitCount: 6,
     };
@@ -268,7 +268,7 @@ export function formatPresentationChip(name: string, unitLabel = "lata"): Format
     const qty = Number(numMatch[1]);
     return {
       shortLabel: `${qty} latas`,
-      detailLabel: `Paquete de ${qty} latas · 355 ml c/u`,
+      detailLabel: `Paquete de ${qty} latas`,
       isPack: true,
       unitCount: qty,
     };
@@ -277,7 +277,7 @@ export function formatPresentationChip(name: string, unitLabel = "lata"): Format
   if (norm.includes("pieza") || norm.includes("individual") || norm.includes("unit") || /\b1\b/.test(norm)) {
     return {
       shortLabel: `Por ${cleanUnit}`,
-      detailLabel: `Artículo por ${cleanUnit} · 355 ml`,
+      detailLabel: `Artículo por ${cleanUnit}`,
       isPack: false,
       unitCount: 1,
     };

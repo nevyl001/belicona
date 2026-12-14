@@ -4,6 +4,12 @@ export const CART_STORAGE_KEY = "belicona_cart_v1";
 export const CP_STORAGE_KEY = "belicona_cp_v1";
 export const CHECKOUT_IDEMPOTENCY_KEY = "belicona_checkout_key";
 export const CART_UPDATED_EVENT = "belicona:cart-updated";
+export const CART_DRAWER_OPEN_EVENT = "belicona:cart-drawer-open";
+
+export function openCartDrawer(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(CART_DRAWER_OPEN_EVENT));
+}
 
 export interface CartLine {
   presentationId: string;
@@ -77,6 +83,25 @@ export function addCartQuantity(
 
   writeCart(updated);
   return { lines: updated, added, capped };
+}
+
+export function setCartLineQuantity(
+  presentationId: string,
+  nextQty: number,
+  maxAvailable: number
+): CartLine[] {
+  const current = readCart();
+  const safeQty = Math.min(Math.max(0, Math.floor(nextQty)), Math.max(0, maxAvailable));
+  const updated =
+    safeQty <= 0
+      ? current.filter((item) => item.presentationId !== presentationId)
+      : current.some((item) => item.presentationId === presentationId)
+        ? current.map((item) =>
+            item.presentationId === presentationId ? { ...item, quantity: safeQty } : item
+          )
+        : [...current, { presentationId, quantity: safeQty }];
+  writeCart(updated);
+  return updated;
 }
 
 export async function copyToClipboard(text: string): Promise<boolean> {
